@@ -247,7 +247,7 @@
   "管理本机模型": "Manage local models",
   "选择已连接的服务": "Choose a connected service",
   "选择一个服务": "Select a service",
-  "尚未连接云端服务": "No cloud services connected yet",
+  "当前没有可用于这项能力的云连接器。": "No connected cloud service offers this capability.",
   "先选择一个已连接的服务，再选择模型。": "Select a connected service before choosing a model.",
   "通过云端处理": "Processed in the cloud",
   "文字内容会发送到所选服务，并可能产生该服务的费用。": "Text is sent to the selected service and may incur that service's charges.",

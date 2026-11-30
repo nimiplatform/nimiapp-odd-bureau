@@ -1,6 +1,6 @@
 app_id: nimi.odd-bureau
 display_name: 奇物局
-version: 0.1.5
+version: 0.1.6
 profile: standalone
 manifest_role: submitted-input
 app_access:
@@ -25,80 +25,88 @@ metadata:
   homepage_url: https://github.com/nimiplatform/nimiapp-odd-bureau
   support_url: https://github.com/nimiplatform/nimiapp-odd-bureau/issues
   storefront:
-    category: companions-worlds
+    schema_version: 2
     default_locale: zh
+    primary_genre: ai-games
+    secondary_genres: [audio-music]
+    tag_ids: [interactive-fiction, creativity, image, audio]
+    brand:
+      accent_color: '#573B80'
+      surface_tone: dark
     locales:
       zh:
-        tags:
-          - 照片互动
-          - 物件推理
-          - 声音机关
-          - 桌面剧场
+        display_name: 奇物局
+        tagline: 你的早餐桌，今天上演哪出戏？
+        summary: 用自带的「早餐之后」或拍一张自己的照片，把桌上的物件变成证人、会发声的器件和有条件要谈的演员。
         highlights:
-          - title: 真实照片即舞台
-            description: 用内置试玩照或随手拍下的桌面照片开局，视觉定位识别出的真实物件位置决定每一局登场角色。
-          - title: 怪机器声响反应链
-            description: 每件物品拥有固定声响规则，点选或拖拽连线把音符穿过发声、改造与容器物件，挑战目标旋律并收藏声音。
-          - title: 罢工谈判与三幕故事会
-            description: 权衡 1 个休假名额、1 个署名名额与三项舞台分工；已确认的承诺会锁定约束，达成协议后上演三幕物件童话。
-          - title: 照片探案与可选语音
-            description: 点击照片热点逐一盘问物件证人、收集证词并指认嫌疑物，还可选配语音合成让角色开口朗读台词与故事。
+          - id: photo-stage
+            title: 在照片里找演员
+            description: 从一张照片开局，点选识别出的杯子、时钟和其他物件，听它们各自的说法。
+            showcase_id: breakfast
+          - id: play-a-chain
+            title: 把滴答声装进杯子
+            description: 选择物件，把它们连成一条声音链。听听哪里改变了音色，再试着完成目标旋律。
+            showcase_id: sound-chain
+          - id: three-act-show
+            title: 今天，谁肯上台？
+            description: 在罢工谈判里分配舞台工作、休假和署名，让物件们按约定演出三幕故事。
       en:
         display_name: Odd Bureau
-        summary: Turn everyday objects in your photos into opinionated characters—solve tabletop mysteries, wire musical contraptions, and negotiate a strike into a three-act story show.
-        introduction: NIMI_APP.en.md
-        tags:
-          - Photo Play
-          - Object Mystery
-          - Sound Machine
-          - Story Theater
+        tagline: What is the breakfast table plotting today?
+        summary: Play with the included breakfast scene or a photo of your own. Everyday objects become witnesses, musical contraptions and actors with demands.
+        introduction_file: NIMI_APP.en.md
         highlights:
-          - title: Real Photos as Your Stage
-            description: Start with the built-in breakfast scene or your own tabletop photo—vision localization turns real detected objects into the cast.
-          - title: Deterministic Odd Sound Machines
-            description: Each object keeps a fixed acoustic rule for the round; wire sources, transformers, and containers to match target melodies and store notes.
-          - title: Strike Negotiation & 3-Act Show
-            description: Balance one leave slot, one credit, and three stage jobs under locked promises, then watch the cast perform a three-act fairy tale.
-          - title: Photo Mystery & Optional Voice
-            description: Inspect photo hotspots, interrogate quirky witnesses, collect clues to name the culprit, and optionally enable speech synthesis for read-aloud lines.
+          - id: photo-stage
+            title: Find a cast in your photo
+            description: Start with one photo and select the mug, the clock or another detected object to hear its side of the story.
+            showcase_id: breakfast
+          - id: play-a-chain
+            title: Catch a ticking sound in a cup
+            description: Connect objects into a sound chain. Listen for what changes and work toward the target melody.
+            showcase_id: sound-chain
+          - id: three-act-show
+            title: Who will take the stage?
+            description: Negotiate stage duties, time off and credits, then watch the cast perform a three-act story under the deal you made.
     media:
-      cover:
-        path: assets/storefront/cover-zh.webp
-        locales:
-          en: assets/storefront/cover-en.webp
-      gallery:
-        - id: odd-machine
-          kind: image
-          path: assets/storefront/machine-zh.webp
-          locales:
-            en: assets/storefront/machine-en.webp
+      capsule_wide:
+        default: assets/storefront/capsule-wide.webp
+        alt: { zh: 台灯照着斜靠的蓝杯和压在红书下的铜钥匙, en: A lamp shines on a tilted blue mug and a brass key caught under a red book }
+      capsule_portrait:
+        default: assets/storefront/capsule-portrait.webp
+        alt: { zh: 黄色闹钟斜立在蓝色咖啡杯上, en: A yellow alarm clock balances on a blue coffee mug }
+      hero_banner:
+        default: assets/storefront/hero-banner.webp
+        focal_point: { x: 0.68, y: 0.52 }
+        alt: { zh: 暮色里的一桌奇物围住灯下的线索, en: The breakfast cast gathers around a clue under the desk lamp }
+      logo_mark:
+        default: assets/storefront/wordmark-zh.png
+        locales: { en: assets/storefront/wordmark-en.png }
+        alt: { zh: 奇物局中文字标, en: Odd Bureau wordmark }
+      showcase:
+        - id: breakfast
+          kind: poster
+          target_carrier: all
+          is_fictional_sample: true
+          title: { zh: 早餐之后, en: After breakfast }
           caption:
-            zh: 怪机器：将时钟、书本、水果与杯子连成固定规则声响线路，完成目标旋律并存入杯中
-            en: "Odd Machine: wire Clock, Book, Fruit, and Cup under fixed acoustic rules to hit the target melody and store notes"
-        - id: strike-negotiation
-          kind: image
-          path: assets/storefront/strike-zh.webp
-          locales:
-            en: assets/storefront/strike-en.webp
+            zh: 这是游戏自带的试玩照片。杯子、时钟和书可以成为不同玩法里的登场角色。
+            en: This is the sample photo included in the game. Its mug, clock and book can take different roles in each activity.
+          alt:
+            zh: 「早餐之后」试玩桌面上的蓝杯、书、时钟和橘子
+            en: The game’s breakfast photo with a blue mug, a book, a clock and an orange
+          default: assets/storefront/showcase/breakfast-zh.webp
+          locales: { en: assets/storefront/showcase/breakfast-en.webp }
+        - id: sound-chain
+          kind: poster
+          target_carrier: desktop
+          is_fictional_sample: true
+          title: { zh: 把声音传下去, en: Pass the sound along }
           caption:
-            zh: 罢工谈判：围绕休假、署名与三项分工审阅角色条件并锁定承诺，支持自然语言提出安排
-            en: "Strike Negotiation: review character terms and lock promises across leave, credit, and three stage jobs"
-        - id: story-performance
-          kind: image
-          path: assets/storefront/performance-zh.webp
-          locales:
-            en: assets/storefront/performance-en.webp
-          caption:
-            zh: 三幕故事会：分工落定后严格按约定开演三幕物件童话，支持可选语音朗读每一幕
-            en: "Three-Act Story Show: once terms are met, the cast performs a three-act fairy tale honoring every promise, with optional read-aloud"
-        - id: photo-mystery
-          kind: image
-          path: assets/storefront/mystery-zh.webp
-          locales:
-            en: assets/storefront/mystery-en.webp
-          caption:
-            zh: 照片探案：点击照片中的物件热点审问证人、记入线索本并收集关键证词推理真相
-            en: "Photo Mystery: click detected object hotspots, interrogate witnesses, collect key testimonies, and deduce the culprit"
+            zh: 在桌面版这局「怪机器」里，把时钟、书本、盆栽和杯子依次连起来。线长刚好九格，六个音都装进了杯子。
+            en: In this desktop round, the clock, book, plant and mug finish a nine-unit circuit. All six notes land in the mug.
+          alt: { zh: 游戏桌上的物件用声音连线按先后顺序连接, en: Objects on the game table linked in sequence as a playable sound machine }
+          default: assets/storefront/showcase/sound-chain-zh.webp
+          locales: { en: assets/storefront/showcase/sound-chain-en.webp }
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1485
