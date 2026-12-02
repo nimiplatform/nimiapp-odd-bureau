@@ -1,10 +1,21 @@
+@import "@nimiplatform/kit/ui/themes/dark.css";
+
 .odd-web-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.odd-web-account { flex: none; display: flex; justify-content: flex-end; padding: 8px 16px; border-bottom: 1px solid var(--nimi-border-default); }
-.odd-web-account:empty { display: none; }
 .odd-web-shell > .contents { min-height: 0; }
 .odd-web-shell .app-shell { flex: 1; min-height: 0; }
-@media (max-width: 640px) { .odd-web-account > div { flex-wrap: wrap; justify-content: flex-end; } }
-@media (max-width: 640px) {
-  .odd-web-account button,
-  .odd-web-shell:not(:has(.app-shell)) button { min-height: 44px; }
+.bureau-reconnecting { padding: .65rem 1rem; background: #fff0cb; color: #49370a; text-align: center; }
+
+:root[data-nimi-scheme="dark"] {
+  color-scheme: dark;
+  --bureau-settings-text: var(--nimi-text-primary);
+  --bureau-settings-secondary: var(--nimi-text-secondary);
 }
+[data-nimi-scheme="dark"] .odd-web-shell .setup-surface {
+  background: var(--nimi-surface-panel);
+  --nimi-text-primary: var(--bureau-settings-text);
+  --nimi-text-secondary: var(--bureau-settings-secondary);
+  color: var(--nimi-text-primary);
+}
+[data-nimi-scheme="dark"] .odd-web-shell .odd-bureau { --cabinet: #353078; }
+.bureau-connection { display: inline-flex; }
+[data-nimi-scheme="dark"] .bureau-connection { --nimi-text-primary: var(--bureau-settings-text); }

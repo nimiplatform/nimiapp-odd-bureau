@@ -36,15 +36,15 @@ Odd Bureau automatically follows your system or browser language at launch:
 ## Getting Started & AI Capabilities
 
 Install and launch Odd Bureau from Nimi Home on desktop, or play the hosted Web edition via the [Odd Bureau App Page](https://nimi.ai/apps/odd-bureau) or [odd-bureau.nimi.xyz](https://odd-bureau.nimi.xyz/). Open **AI settings** in the top-right corner to choose capabilities for Odd Bureau (model installation and cloud provider connections are managed centrally in Nimi Home):
-1. **See objects (`vision.locate`)** *(Required)*: Detects real object boundaries in your photo; detected objects determine the cast.
-2. **Create activities (`text.generate`)** *(Required)*: Generates character rules, strike conditions, mystery testimonies, interrogation replies, and three-act stories.
-3. **Let objects speak (`audio.synthesize`)** *(Optional)*: Reads witness lines and story acts aloud; requires a speech model supporting the active language.
+1. **See objects** *(Required)*: Detects real object boundaries in your photo; detected objects determine the cast.
+2. **Create activities** *(Required)*: Generates character rules, strike conditions, mystery testimonies, interrogation replies, and three-act stories.
+3. **Let objects speak** *(Optional)*: Reads witness lines and story acts aloud; requires a speech model supporting the active language.
 
 ---
 
 ## Data, Connections & Limitations
 
 - **Host PC Storage**: Saved photos, mystery cases, conversations, sound circuits, and story shows are stored in Nimi App managed storage on your host PC. Reconnecting to the same account and storage restores saved rounds; unsaved edits and in-flight generations do not auto-resume. Non-sensitive UI preferences stored in the managed desktop container's browser storage may remain after uninstall.
-- **Desktop & Web Connections**: Desktop runs inside Nimi's shared managed desktop carrier and follows your local Nimi Home session. The hosted Web edition signs in through the official Nimi login page with no separate Odd Bureau account; your primary PC's Nimi Home and Runtime must remain running with remote access enabled, and first-time Web access requires source confirmation in PC Home. Runtime-backed gameplay is unavailable while disconnected; disconnecting or signing out immediately closes the active game view, and closing the browser tab does not stop your PC's Runtime.
+- **Desktop & Web Connections**: Desktop runs inside Nimi's shared managed desktop carrier and follows your local Nimi Home session. The hosted Web edition signs in through the official Nimi login page with no separate Odd Bureau account; your primary PC's Nimi Home and Runtime must remain running with remote access enabled, and first-time Web access requires source confirmation in PC Home. During a brief disconnection, keep drafting your question or negotiation offer on the page. Reconnect before submitting. Use the connection button in the header to check the connection, reconnect or sign out. Signing out closes the workspace. Sign in with the same account to reopen saved progress. Unsent text lasts until you leave the page.
 - **On-Demand AI & Rule Honesty**: Running new object detection, text generation, or speech synthesis requires the selected Local or Cloud model to be ready. Cloud routes send only the photo and text needed for that request, and the app never accesses third-party API keys. If fewer than 3 distinct objects are located or a model fails to return valid output, the app reports the failure instead of fabricating detections or faking success. All character stories, testimonies, and tales are AI-generated fiction.
 - **Support & Feedback**: Report bugs or share feedback at [Odd Bureau Issues](https://github.com/nimiplatform/nimiapp-odd-bureau/issues).

@@ -1,4 +1,6 @@
 {
+  "主电脑连接已中断。可以继续编辑，重连后再提交。": "Your PC is disconnected. Keep editing, then reconnect to submit.",
+  "连接恢复后即可设置模型。": "Reconnect to change your model settings.",
   "本局暂未保存。请保持窗口打开，稍后可重试保存。": "This case has not been saved. Keep this window open and try saving again later.",
   "暂时无法读取上次的案卷；仍可开始新案件。": "We couldn't read the previous case. You can still start a new one.",
   "照片暂未保存，本局仍可游玩。请保持窗口打开。": "The photo wasn't saved, but you can still play this round. Just keep this window open.",

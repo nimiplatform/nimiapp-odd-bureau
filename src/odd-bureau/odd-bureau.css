@@ -188,7 +188,6 @@
 .setup-page h1 { font-family: inherit; font-size: 24px; font-weight: 600; margin: 28px 0 12px; }
 .setup-page > p { font-size: 13px; color: #e6dfff; margin-bottom: 25px; }
 .setup-surface { background: #faf9ff; color: var(--ink); padding: 22px; border-radius: 14px; }
-.odd-bureau .setup-return { background: var(--coral); color: var(--ink); margin-top: 22px; border: 0; }
 @media (min-width: 1500px) { .intro-line { margin-top: 15px; margin-bottom: 42px; } }
 @media (min-width: 851px) and (max-width: 1250px) { .welcome-stamp { display: none; } .bureau-header { padding-top: 17px; padding-bottom: 17px; } .intro-line { margin-bottom: 24px; } .start-panel { padding-top: 26px; padding-bottom: 23px; } }
 @media (max-width: 1150px) { .bureau-main { padding: 15px 24px 20px; } .bureau-header { padding: 20px 24px; } .arcade { grid-template-columns: minmax(0,1fr) 325px; } .start-panel { padding: 27px 24px; } .play-note { display: none; } .scene-top { padding: 0 18px; } .cast-key .prop-portrait { width: 40px; height: 40px; } }

@@ -96,6 +96,18 @@ metadata:
             en: The game’s breakfast photo with a blue mug, a book, a clock and an orange
           default: assets/storefront/showcase/breakfast-zh.webp
           locales: { en: assets/storefront/showcase/breakfast-en.webp }
+        - id: web-case
+          kind: poster
+          target_carrier: hosted-web
+          is_fictional_sample: true
+          title: { zh: 杯子是目击者, en: The mug is a witness }
+          caption:
+            zh: 这局「消失的水果甜点案」来自游戏自带的早餐照片。在网页版盘问蓝杯，它说自己没碰水果，连水面都没泛起涟漪。
+            en: In this browser case, someone stole the fruit from the breakfast table. The blue mug insists it stayed still enough to leave the water undisturbed.
+          alt:
+            zh: 网页版探案界面，照片中的蓝色杯子被圈出，右侧显示它对水果失踪案的回答。
+            en: The browser game highlights a blue mug on the table. Beside it, a Chinese conversation records its answer about the missing fruit.
+          default: assets/storefront/showcase/web-case.webp
         - id: sound-chain
           kind: poster
           target_carrier: desktop
