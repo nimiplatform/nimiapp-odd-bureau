@@ -17,6 +17,8 @@ Welcome to Odd Bureau! Turn everyday tabletop objects into lively, opinionated c
 - Once all terms are satisfied, the cast performs an original three-act fairy tale that strictly honors every promise you made.
 
 ### 3. Photo Mystery
+
+To start a case, select a text model that supports structured output in capability settings. A regular text model can question witnesses in a saved case.
 - Select **Photo mystery** from the top-right header and choose a case style (**Odd theft**, **Collective strike**, or **Secret party**).
 - Click detected hotspots in the photo to question objects, record key testimonies into your Clue notebook, ask free-form follow-up questions, and name your suspect once you have collected at least 2 testimonies.
 

@@ -2,11 +2,11 @@
 import { t, language, supportsLanguage } from './i18n.js';
 import type { NimiAppScope } from '@nimiplatform/kit/core/app-session';
 import { readNimiAppAssetBlob } from '@nimiplatform/kit/core/app-asset-media';
-import { createNimiLocalAppRuntimeScenarioJobClient } from '@nimiplatform/sdk/app';
+import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app';
 import { runNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime';
 import { ExecutionMode, ScenarioType, VisionLocateGeometry } from '@nimiplatform/sdk/runtime/generated';
 import { runRuntimeSpeechSynthesize } from '@nimiplatform/kit/features/generation/runtime';
-import { casePrompt, dialoguePrompt, overlap, parseMystery, parseSession, propsFromLocate, type Character, type MoodId, type Prop, type Session } from './game.js';
+import { casePrompt, caseResponseFormat, dialoguePrompt, overlap, parseMystery, parseSession, propsFromLocate, type Character, type MoodId, type Prop, type Session } from './game.js';
 import type { JsonValue } from '@nimiplatform/sdk/types';
 
 export type Photo = { url: string; blob: Blob; name: string; width: number; height: number; source: 'sample' | 'upload' };
@@ -32,10 +32,13 @@ export async function samplePhoto(): Promise<Photo> {
   return { ...await photoFromFile(await response.blob(), t("早餐之后")), source: 'sample' };
 }
 
-export async function textTurn(scope: NimiAppScope, prompt: string, signal: AbortSignal, maxTokens: number, onDelta?: (text: string) => void): Promise<string> {
+export async function textTurn(scope: NimiAppScope, prompt: string, signal: AbortSignal, maxTokens: number, options: {
+  onDelta?: (text: string) => void;
+  responseFormat?: NimiLocalAppTextTurnInput['responseFormat'];
+} = {}): Promise<string> {
   signal = AbortSignal.any([scope.signal, signal]);
   signal.throwIfAborted();
-  const stream = await scope.client.ai.text.streamTurn({ messages: [{ role: 'user', text: prompt }], temperature: 0.8, maxTokens });
+  const stream = await scope.client.ai.text.streamTurn({ messages: [{ role: 'user', text: prompt }], temperature: 0.8, maxTokens, responseFormat: options.responseFormat });
   let text = ''; let complete = false;
   const cancel = () => { void stream.cancel().catch(() => undefined); };
   signal.addEventListener('abort', cancel, { once: true });
@@ -43,8 +46,10 @@ export async function textTurn(scope: NimiAppScope, prompt: string, signal: Abor
     signal.throwIfAborted();
     for await (const event of stream) {
       signal.throwIfAborted();
-      if (event.type === 'failed') throw new Error(t("故事暂时无法继续（{0}）。请检查 Nimi 的文字生成能力后重试。", event.reasonCode));
-      if (event.type === 'delta') { text += event.text; onDelta?.(text); }
+      if (event.type === 'failed') {
+        throw Object.assign(new Error(t("故事暂时无法继续（{0}）。请检查 Nimi 的文字生成能力后重试。", event.reasonCode)), { reasonCode: event.reasonCode });
+      }
+      if (event.type === 'delta') { text += event.text; options.onDelta?.(text); }
       if (event.type === 'completed') {
         if (event.finishReason !== 'stop') throw new Error(t("这段故事没有写完，请再试一次。"));
         complete = true;
@@ -121,14 +126,21 @@ export async function openCase(scope: NimiAppScope, photo: Photo, mood: MoodId, 
   onStage('locating');
   const props = await locatePhoto(scope, photo, signal, onFound);
   onStage('writing');
-  const mystery = parseMystery(await textTurn(scope, casePrompt(props, mood), signal, 3500), props);
+  const text = await textTurn(scope, casePrompt(props, mood), signal, 3500, { responseFormat: caseResponseFormat(props) }).catch(error => {
+    const reason = typeof error === 'object' && error !== null && 'reasonCode' in error ? String(error.reasonCode) : '';
+    if (reason.toUpperCase().replaceAll('-', '_') === 'AI_TEXT_BEHAVIOR_UNSUPPORTED') {
+      throw new Error(t("开案需要支持结构化输出的文字模型。请在「能力设置」里更换创作模型后重新开案。"));
+    }
+    throw error;
+  });
+  const mystery = parseMystery(text, props);
   signal.throwIfAborted();
   return { language, id: crypto.randomUUID(), createdAt: new Date().toISOString(), photoPath: '', photoName: photo.name, photoSource: photo.source,
     props, mood, mystery, discovered: [], evidence: [], messages: {}, accusation: null };
 }
 
 export function interrogate(scope: NimiAppScope, session: Session, character: Character, question: string, signal: AbortSignal, onDelta: (text: string) => void): Promise<string> {
-  return textTurn(scope, dialoguePrompt(session, character, question), signal, 400, onDelta);
+  return textTurn(scope, dialoguePrompt(session, character, question), signal, 400, { onDelta });
 }
 
 export async function speak(scope: NimiAppScope, text: string, signal: AbortSignal): Promise<string> {

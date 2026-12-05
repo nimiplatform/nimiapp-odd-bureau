@@ -1,4 +1,5 @@
 {
+  "开案需要支持结构化输出的文字模型。请在「能力设置」里更换创作模型后重新开案。": "Starting a case requires a text model that supports structured output. Choose one in capability settings and open the case again.",
   "主电脑连接已中断。可以继续编辑，重连后再提交。": "Your PC is disconnected. Keep editing, then reconnect to submit.",
   "连接恢复后即可设置模型。": "Reconnect to change your model settings.",
   "本局暂未保存。请保持窗口打开，稍后可重试保存。": "This case has not been saved. Keep this window open and try saving again later.",

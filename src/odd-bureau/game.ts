@@ -138,12 +138,34 @@ export function parseSession(raw: unknown): Session {
 
 export function canAccuse(session: Session): boolean { return session.evidence.length >= 2; }
 
+export function caseResponseFormat(props: readonly Prop[]) {
+  const ids = props.map(prop => prop.id);
+  const id = { type: 'string', enum: ids };
+  const text = (maxLength: number) => ({ type: 'string', minLength: 1, maxLength });
+  const character = {
+    objectId: id, persona: text(100), greeting: text(180), testimony: text(400),
+    clueTitle: text(35), suggestedQuestion: text(80),
+  };
+  const fields = {
+    title: text(45), incident: text(120), opening: text(360), culpritId: id, resolution: text(900),
+    decisiveEvidenceIds: { type: 'array', minItems: 2, maxItems: ids.length, items: id },
+    characters: {
+      type: 'array', minItems: ids.length, maxItems: ids.length,
+      items: { type: 'object', properties: character, required: Object.keys(character), additionalProperties: false },
+    },
+  };
+  return {
+    type: 'json-schema' as const, name: 'odd_bureau_case', strict: true,
+    schema: { type: 'object', properties: fields, required: Object.keys(fields), additionalProperties: false },
+  };
+}
+
 export function casePrompt(props: readonly Prop[], mood: MoodId): string {
   return `You are the writer for Odd Bureau. Write a playful three-minute everyday-object mystery in ${outputLanguage}. Mood: ${MOODS.find(m => m.id === mood)!.prompt}.
 Only the observed inventory below may appear: no extra animals, people or objects. Preserve object names and kinds. Do not invent visible colors, writing or stains. Fictional events, motives and speech are allowed. Personalities reflect real object uses; humor must be specific, without generic welcomes.
 Choose a concrete small mishap, such as a spoiled breakfast, rather than a vague missing important thing. Fix one culprit from the inventory. At least two different testimonies together must uniquely identify it using object uses or observed positions. Every testimony provides concrete information, never only a shadow or a denial. Neither testimony nor opening names the culprit. Explain the deduction step by step with a warm, funny motive. No violence or victims.
 Return only JSON, without Markdown. All prose in ${outputLanguage}; IDs and field names unchanged. Character limits (including spaces): title 45, incident 120, opening 360, resolution 900, persona 100, greeting 180, testimony 400, clueTitle 35, suggestedQuestion 80.
-{"title":"case title","incident":"one sentence defining the mishap","opening":"two opening sentences without the answer","culpritId":"inventory id","resolution":"explain at least two clues, motive and joke","decisiveEvidenceIds":["at least two distinct inventory ids"],"characters":[{"objectId":"each inventory id exactly once","persona":"personality","greeting":"first-person opening line","testimony":"specific first-person evidence, no culprit name","clueTitle":"short clue title","suggestedQuestion":"a useful follow-up question"}]}
+Write exactly one character for each inventory ID. Choose at least two distinct IDs for decisiveEvidenceIds and explain how their evidence identifies the culprit in the resolution.
 Observed inventory: ${JSON.stringify(props)}`;
 }
 

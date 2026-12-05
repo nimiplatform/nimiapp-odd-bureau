@@ -10,7 +10,7 @@ const output = new URL('../.nimi/local/scope-tests/', import.meta.url);
 mkdirSync(output, { recursive: true });
 await build({ entryPoints: ['src/odd-bureau/nimi.ts', 'src/odd-bureau/play-runtime.ts'],
   outdir: fileURLToPath(output), bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent' });
-const { locatePhoto, readSavedDocument, saveSession, textTurn } = await import(new URL('nimi.js', output));
+const { locatePhoto, openCase, rememberInventory, readSavedDocument, saveSession, textTurn } = await import(new URL('nimi.js', output));
 const { persistPlay } = await import(new URL('play-runtime.js', output));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const scopeFor = client => { const controller = new AbortController(); return { client, signal: controller.signal, viewKey: 'test', controller }; };
@@ -60,4 +60,25 @@ test('missing saves are empty on both carriers; denial and disconnected reads re
   const read = deferred(), scope = scopeFor({ storage: { readJson: () => read.promise } });
   const operation = readSavedDocument(scope, 'round.json'); scope.controller.abort(); read.resolve({ value: { private: 'old' } });
   await assert.rejects(operation, { name: 'AbortError' });
+});
+
+test('only opening a case requires structured output and explains a model refusal', async () => {
+  const photo = { blob: new Blob(), name: 'breakfast', source: 'sample' };
+  const props = ['cup', 'clock', 'book'].map((label, index) => ({ id: `object-${index + 1}`, label }));
+  rememberInventory(photo, props);
+  const scope = scopeFor({ ai: { text: { async streamTurn(input) {
+    return {
+      async *[Symbol.asyncIterator]() {
+        if (input.responseFormat?.type === 'json-schema') {
+          yield { type: 'failed', reasonCode: 'ai-text-behavior-unsupported' };
+        } else {
+          yield { type: 'delta', text: 'A clock ticked.' };
+          yield { type: 'completed', finishReason: 'stop' };
+        }
+      },
+      async cancel() {},
+    };
+  } } } });
+  await assert.rejects(openCase(scope, photo, 'missing', scope.signal, () => {}), /结构化输出|structured output/);
+  assert.equal(await textTurn(scope, 'What did you hear?', scope.signal, 40), 'A clock ticked.');
 });
