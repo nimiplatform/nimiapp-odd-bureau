@@ -1,52 +1,52 @@
-# 奇物局 · Odd Bureau 玩法指南
+# Odd Bureau User Guide
 
-欢迎来到奇物局！在这里，你身边的日常物件不再沉默——桌上的马克杯可能是一桩失踪案的关键证人，台灯是洞察全局的侦探，而几本书、闹钟和盆栽还能串联成奇妙的声音机关，甚至围着桌面来一场罢工谈判与三幕故事会。
-
----
-
-## 三大核心玩法
-
-### 1. 怪机器（声音机关）
-- **准备或选择一张桌面照片**（也可直接使用内置的 AI 试玩照片「早餐之后」；支持 JPG、PNG、WebP，单张不超过 32 MB，建议至少包含 3 件彼此分开的独立物品）。
-- 应用先定位照片中的关键物品，再由 AI 为每件物品生成本轮固定的声响变化规则（发声、回声、倒放、变亮、慢长、装起来）。
-- 点选或拖拽物品连成声响反应链（例如：时钟 → 书本 → 水果 → 杯子），在限定线长预算内达成目标旋律，并可将声音存进容器随时倒出重听。
-
-### 2. 罢工谈判与三幕故事会
-- 物件们罢工了，纷纷开出自己的复工条件。你手头只有 **1 个休假名额**和 **1 个署名名额**，还需要敲定谁来负责**写故事、朗读与布置现场**。
-- 可直接点击角色条件，也可以用自然语言提出安排交由管家整理预览。先看清各方条件再作确认：一旦承诺，便会锁定并约束后续选择。
-- 达成可行分工后，物件们会登台上演三幕童话，严格遵循商定的安排，不会悄悄改写你此前的承诺。
-
-### 3. 照片探案（奇物谜案）
-
-开案时，「创作玩法」需要支持结构化输出的文字模型。盘问已保存的案件可以使用普通文字模型。
-- 在主界面右上角点击「照片探案」进入探案模式，从「离奇失窃」「集体罢工」「秘密派对」中选择案件风格并开案。
-- 点击照片里的物品热点听它们说话、自由盘问并收集关键证词记入线索本；集齐至少 2 份证词后即可指认嫌疑物，揭晓案件真相。
+Welcome to Odd Bureau! Turn everyday tabletop objects into lively, opinionated characters—wire your mug, clock, and hardcover book into a musical contraption, negotiate a tabletop strike into a three-act story show, or investigate an absurd photo mystery.
 
 ---
 
-## 游戏语言切换
+## Three Core Game Modes
 
-奇物局在启动时会跟随当前系统或浏览器提供的语言设置：
-- **中文环境**：界面、规则说明与角色对话自动使用简体中文（奇物局）。
-- **其他语言环境**：界面、叙事与对话自动使用英文（Odd Bureau）。
-- 切换系统或浏览器语言后，重启应用或刷新页面即可生效。
-- 旧进度不会自动翻译，也不会在另一种语言下恢复。只要尚未保存对应玩法的新一轮进度，切回原语言后仍可继续。
-- 保存新一轮会替换对应的旧进度；「怪机器」与「罢工谈判」共用一份游乐场进度，「照片探案」单独保存案卷进度。
+### 1. Odd Machine (Sound Contraption)
+- **Start with a tabletop photo**—use the built-in AI-created sample scene ("After breakfast") or upload your own JPG, PNG, or WebP photo (up to 32 MB, ideally with at least 3 clearly separated objects).
+- Vision localization finds real objects in the photo, and AI assigns each object a fixed acoustic rule for the round (`Source`, `Echo`, `Reverse`, `Raise`, `Slow`, or `Store`).
+- Click or drag objects to wire a sound circuit (for example: Clock → Book → Fruit → Cup) within the wire budget to match the target melody, then store notes inside containers and pour them out to listen.
+
+### 2. Strike Negotiation & Three-Act Story Show
+- The objects on your table have gone on strike and laid out their demands. You have **1 leave slot** and **1 credit slot**, plus three roles to fill: **Write the story**, **Read aloud**, and **Set the stage**.
+- Select each object to inspect its terms—or type a natural-language proposal for the table steward to organize and preview. Review impacts carefully: once confirmed, promises lock in and constrain every remaining choice.
+- Once all terms are satisfied, the cast performs an original three-act fairy tale that strictly honors every promise you made.
+
+### 3. Photo Mystery
+
+To start a case, select a text model that supports structured output in capability settings. A regular text model can question witnesses in a saved case.
+- Select **Photo mystery** from the top-right header and choose a case style (**Odd theft**, **Collective strike**, or **Secret party**).
+- Click detected hotspots in the photo to question objects, record key testimonies into your Clue notebook, ask free-form follow-up questions, and name your suspect once you have collected at least 2 testimonies.
 
 ---
 
-## 如何开始与模型能力配置
+## Language Switching
 
-在 Nimi Home 安装并启动桌面版，或通过 [奇物局官方应用页](https://nimi.ai/apps/odd-bureau) / [奇物局网页版](https://odd-bureau.nimi.xyz/) 直接游玩。打开右上角「能力设置」，为此 App 选择以下能力（模型安装和云端服务连接统一在 Nimi Home 管理）：
-1. **看见物品** *（必需）*：识别照片中各个物品的真实边界与位置；实际定位结果决定本局登场物件。
-2. **创作玩法** *（必需）*：生成器件对话、罢工诉求、案件线索、自由盘问回复与三幕童话。
-3. **让物品开口** *（可选）*：为证词与三幕故事会开启语音朗读，需要所选语音模型支持当前语言。
+Odd Bureau automatically follows your system or browser language at launch:
+- **Chinese locale**: Launches as **奇物局** with Simplified Chinese UI, rules, and character dialogue.
+- **Other locales**: Launches as **Odd Bureau** with English UI, narration, and character dialogue.
+- After changing your system or browser language, restart the app (or reload the page) for the switch to take effect.
+- Existing saves are scoped to their creation language and are not auto-translated; as long as you do not overwrite a mode's save in another language, switching back restores your prior round.
+- Starting and saving a new round replaces the previous save in that slot (**Odd machine** and **Strike negotiation** share one playground save; **Photo mystery** keeps its own case save).
 
 ---
 
-## 数据、连接与当前限制
+## Getting Started & AI Capabilities
 
-- **Runtime 存档**：保存成功的照片、案件进度、对话记录、声音机关与故事会存档通过 Nimi App 托管存储保存在提供服务的 PC 上。重新连接到对应账号和应用存储后，可继续已保存的进度；未保存的编辑和实时生成不会自动续接。桌面受管容器技术目录中的非敏感界面偏好（浏览器本地存储）在卸载应用后可能保留。
-- **桌面端与网页端连接**：桌面版运行于 Nimi 共享受管桌面容器，自动跟随本机 Nimi Home 的账号与 Runtime。网页版使用 Nimi 官方登录页，无需另建奇物局账号；游玩时需保持主 PC 的 Nimi Home 与 Runtime 运行并开启远程接入，首次接入该来源需在 PC Home 确认。连接短暂中断时，可在当前页面继续写盘问或谈判草稿，重连后再提交。点页眉的连接按钮可查看状态、重连或退出此应用。退出会关闭当前工作区；再次登录同一账号可打开已保存的进度。未发送的文字只保留到离开当前页面。
-- **按需调用与规则边界**：发起新的物品定位、对话生成或语音合成时，需要对应能力处于可用状态。使用云端模型时，仅发送当次推理所必需的照片与文本，应用本身不接触任何第三方 API 密钥。若照片中识别到的独立物品少于 3 件或模型未返回有效结果，应用会明确报错提示，不会伪造定位或假装成功；所有角色故事、证词与童话均为 AI 创作的虚构内容。
-- **帮助与反馈**：如遇异常或需要反馈，请前往 [Odd Bureau Issues](https://github.com/nimiplatform/nimiapp-odd-bureau/issues)。
+Install and launch Odd Bureau from Nimi Home on desktop, or play the hosted Web edition via the [Odd Bureau App Page](https://nimi.ai/apps/odd-bureau) or [odd-bureau.nimi.xyz](https://odd-bureau.nimi.xyz/). Open **AI settings** in the top-right corner to choose capabilities for Odd Bureau (model installation and cloud provider connections are managed centrally in Nimi Home):
+1. **See objects** *(Required)*: Detects real object boundaries in your photo; detected objects determine the cast.
+2. **Create activities** *(Required)*: Generates character rules, strike conditions, mystery testimonies, interrogation replies, and three-act stories.
+3. **Let objects speak** *(Optional)*: Reads witness lines and story acts aloud; requires a speech model supporting the active language.
+
+---
+
+## Data, Connections & Limitations
+
+- **Host PC Storage**: Saved photos, mystery cases, conversations, sound circuits, and story shows are stored in Nimi App managed storage on your host PC. Reconnecting to the same account and storage restores saved rounds; unsaved edits and in-flight generations do not auto-resume. Non-sensitive UI preferences stored in the managed desktop container's browser storage may remain after uninstall.
+- **Desktop & Web Connections**: Desktop runs inside Nimi's shared managed desktop carrier and follows your local Nimi Home session. The hosted Web edition signs in through the official Nimi login page with no separate Odd Bureau account; your primary PC's Nimi Home and Runtime must remain running with remote access enabled, and first-time Web access requires source confirmation in PC Home. During a brief disconnection, keep drafting your question or negotiation offer on the page. Reconnect before submitting. Use the connection button in the header to check the connection, reconnect or sign out. Signing out closes the workspace. Sign in with the same account to reopen saved progress. Unsent text lasts until you leave the page.
+- **On-Demand AI & Rule Honesty**: Running new object detection, text generation, or speech synthesis requires the selected Local or Cloud model to be ready. Cloud routes send only the photo and text needed for that request, and the app never accesses third-party API keys. If fewer than 3 distinct objects are located or a model fails to return valid output, the app reports the failure instead of fabricating detections or faking success. All character stories, testimonies, and tales are AI-generated fiction.
+- **Support & Feedback**: Report bugs or share feedback at [Odd Bureau Issues](https://github.com/nimiplatform/nimiapp-odd-bureau/issues).

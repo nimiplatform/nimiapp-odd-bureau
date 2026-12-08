@@ -1,24 +1,40 @@
+schema_version: 2
 app_id: nimi.odd-bureau
-display_name: 奇物局
-version: 0.1.6
+public_slug: odd-bureau
 profile: standalone
 manifest_role: submitted-input
+carriers:
+  - managed-web
+  - web
+locales:
+  en:
+    display_name: Odd Bureau
+    summary: Play with the included breakfast scene or a photo of your own. Everyday objects become witnesses, musical contraptions and actors with demands.
+  zh:
+    display_name: 奇物局
+    summary: 用自带的「早餐之后」或拍一张自己的照片，把桌上的物件变成证人、会发声的器件和有条件要谈的演员。
+surface_tone: auto
 app_access:
   - runtime.consume
-capability_contract_refs:
-  - text.generate
-  - vision.locate
-  - image.generate
-  - video.generate
-  - music.generate
-  - audio.synthesize
-  - audio.transcribe
-  - voice.create
-required_standardized_feature_refs: []
+ai_slots:
+  - slot_id: vision
+    capability_contract: vision.locate
+    label: Object Vision
+    description: Find objects and their positions in the photo
+    required: true
+  - slot_id: main
+    capability_contract: text.generate
+    label: Story & Play
+    description: Create contraption rules, actor demands, mysteries, and dialogue
+    required: true
+  - slot_id: voice
+    capability_contract: audio.synthesize
+    label: Object Voice
+    description: Read object testimonies and dialogue aloud
+    required: false
 storage_policy:
   kind: nimi-mediated-default
 metadata:
-  summary: 把照片里的物件变成有性格的角色，调查奇物谜案、编排音乐机关和一场物件戏剧。
   icon: assets/app-icon.png
   release_notes: RELEASE_NOTES.md
   author: Nimi Team
@@ -26,7 +42,7 @@ metadata:
   support_url: https://github.com/nimiplatform/nimiapp-odd-bureau/issues
   storefront:
     schema_version: 2
-    default_locale: zh
+    default_locale: en
     primary_genre: ai-games
     secondary_genres: [audio-music]
     tag_ids: [interactive-fiction, creativity, image, audio]
@@ -34,27 +50,8 @@ metadata:
       accent_color: '#573B80'
       surface_tone: dark
     locales:
-      zh:
-        display_name: 奇物局
-        tagline: 你的早餐桌，今天上演哪出戏？
-        summary: 用自带的「早餐之后」或拍一张自己的照片，把桌上的物件变成证人、会发声的器件和有条件要谈的演员。
-        highlights:
-          - id: photo-stage
-            title: 在照片里找演员
-            description: 从一张照片开局，点选识别出的杯子、时钟和其他物件，听它们各自的说法。
-            showcase_id: breakfast
-          - id: play-a-chain
-            title: 把滴答声装进杯子
-            description: 选择物件，把它们连成一条声音链。听听哪里改变了音色，再试着完成目标旋律。
-            showcase_id: sound-chain
-          - id: three-act-show
-            title: 今天，谁肯上台？
-            description: 在罢工谈判里分配舞台工作、休假和署名，让物件们按约定演出三幕故事。
       en:
-        display_name: Odd Bureau
         tagline: What is the breakfast table plotting today?
-        summary: Play with the included breakfast scene or a photo of your own. Everyday objects become witnesses, musical contraptions and actors with demands.
-        introduction_file: NIMI_APP.en.md
         highlights:
           - id: photo-stage
             title: Find a cast in your photo
@@ -67,6 +64,22 @@ metadata:
           - id: three-act-show
             title: Who will take the stage?
             description: Negotiate stage duties, time off and credits, then watch the cast perform a three-act story under the deal you made.
+            showcase_id: breakfast
+      zh:
+        tagline: 你的早餐桌，今天上演哪出戏？
+        highlights:
+          - id: photo-stage
+            title: 在照片里找演员
+            description: 从一张照片开局，点选识别出的杯子、时钟和其他物件，听它们各自的说法。
+            showcase_id: breakfast
+          - id: play-a-chain
+            title: 把滴答声装进杯子
+            description: 选择物件，把它们连成一条声音链。听听哪里改变了音色，再试着完成目标旋律。
+            showcase_id: sound-chain
+          - id: three-act-show
+            title: 今天，谁肯上台？
+            description: 在罢工谈判里分配舞台工作、休假和署名，让物件们按约定演出三幕故事。
+            showcase_id: breakfast
     media:
       capsule_wide:
         default: assets/storefront/capsule-wide.webp
@@ -79,8 +92,8 @@ metadata:
         focal_point: { x: 0.68, y: 0.52 }
         alt: { zh: 暮色里的一桌奇物围住灯下的线索, en: The breakfast cast gathers around a clue under the desk lamp }
       logo_mark:
-        default: assets/storefront/wordmark-zh.png
-        locales: { en: assets/storefront/wordmark-en.png }
+        default: assets/storefront/wordmark-en.png
+        locales: { zh: assets/storefront/wordmark-zh.png }
         alt: { zh: 奇物局中文字标, en: Odd Bureau wordmark }
       showcase:
         - id: breakfast
@@ -94,8 +107,8 @@ metadata:
           alt:
             zh: 「早餐之后」试玩桌面上的蓝杯、书、时钟和橘子
             en: The game’s breakfast photo with a blue mug, a book, a clock and an orange
-          default: assets/storefront/showcase/breakfast-zh.webp
-          locales: { en: assets/storefront/showcase/breakfast-en.webp }
+          default: assets/storefront/showcase/breakfast-en.webp
+          locales: { zh: assets/storefront/showcase/breakfast-zh.webp }
         - id: web-case
           kind: poster
           target_carrier: hosted-web
@@ -117,8 +130,8 @@ metadata:
             zh: 在桌面版这局「怪机器」里，把时钟、书本、盆栽和杯子依次连起来。线长刚好九格，六个音都装进了杯子。
             en: In this desktop round, the clock, book, plant and mug finish a nine-unit circuit. All six notes land in the mug.
           alt: { zh: 游戏桌上的物件用声音连线按先后顺序连接, en: Objects on the game table linked in sequence as a playable sound machine }
-          default: assets/storefront/showcase/sound-chain-zh.webp
-          locales: { en: assets/storefront/showcase/sound-chain-en.webp }
+          default: assets/storefront/showcase/sound-chain-en.webp
+          locales: { zh: assets/storefront/showcase/sound-chain-zh.webp }
 local_development:
   electron:
     renderer_origin: http://127.0.0.1:1485
@@ -157,7 +170,6 @@ safety_profile:
     commercial_features: []
     sensitive_data_categories: []
   high_impact_decision_uses: []
-public_slug: odd-bureau
 desktop:
   window:
     width: 1180
