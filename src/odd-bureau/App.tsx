@@ -1,12 +1,12 @@
 import { BureauConnection } from './BureauConnection.js';
-import { useBureauScope } from './use-bureau-scope.js';
 import { t, language } from './i18n.js';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Button, IconButton, TextField } from '@nimiplatform/kit/ui';
 import { ArrowLeft, ArrowRight, AudioLines, Check, CheckCheck, ChevronRight, CircleHelp, Fingerprint, ImagePlus, Lightbulb, MessageCircle, MousePointer2, Search, Send, Settings2, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { MOODS, canAccuse, hitProp, type Character, type MoodId, type Prop, type Session } from './game.js';
 import { errorMessage, interrogate, openCase, photoFromFile, restoreSession, samplePhoto, savePhoto, saveSession, speak, type Photo, type Stage } from './nimi.js';
-import { Setup, isConfigured } from './Setup.js';
+import { Setup, readBureauConfigured } from './Setup.js';
+import { useNimiShell } from '../shell/shell-context.js';
 import './odd-bureau.css';
 
 function PropPortrait({ prop, photo, className = '' }: { prop: Prop; photo: Photo; className?: string }) {
@@ -18,7 +18,7 @@ function PropPortrait({ prop, photo, className = '' }: { prop: Prop; photo: Phot
 }
 
 export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: () => void; active?: boolean; onBusyChange?: (busy: boolean) => void } = {}) {
-  const scope = useBureauScope();
+  const { scope, slotRevision } = useNimiShell();
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [mood, setMood] = useState<MoodId>('missing');
@@ -56,7 +56,7 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
   useEffect(() => { if (!active) stopVoice(); }, [active]);
   async function checkConfiguration() {
     if (!scope) return;
-    try { const config = await scope.client.aiConfig.get(); if (!scope.signal.aborted) setConfigured(isConfigured(config)); }
+    try { const ready = await readBureauConfigured(scope); if (!scope.signal.aborted) setConfigured(ready); }
     catch { if (!scope.signal.aborted) setConfigured(false); }
   }
 
@@ -80,6 +80,9 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
   useEffect(() => {
     if (!scope) return;
     void checkConfiguration();
+  }, [scope, slotRevision]);
+  useEffect(() => {
+    if (!scope) return;
     if (initialized.current) return;
     let live = true;
     void (async () => {

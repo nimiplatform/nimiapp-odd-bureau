@@ -1,14 +1,17 @@
 @import "@nimiplatform/kit/ui/styles.css";
 @import "@nimiplatform/kit/ui/themes/light.css";
-@import "@nimiplatform/kit/ui/themes/nimi-accent.css";
 @import "tailwindcss";
-@import "./workbench-core/workbench-core.css";
-@import "./scaffold/generated/module-styles.css";
 
 @source "../node_modules/@nimiplatform/kit/dist/**/*.{js,mjs}";
 
 :root {
   color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
@@ -21,6 +24,8 @@ body,
 }
 
 body {
+  font-family: var(--nimi-font-sans, 'Microsoft YaHei UI', 'PingFang SC', system-ui, -apple-system, sans-serif);
   background: var(--nimi-surface-canvas);
   color: var(--nimi-text-primary);
+  -webkit-font-smoothing: antialiased;
 }

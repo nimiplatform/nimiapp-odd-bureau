@@ -1,5 +1,4 @@
 import { BureauConnection } from './BureauConnection.js';
-import { useBureauScope } from './use-bureau-scope.js';
 import { t, language } from './i18n.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNimiNavigationSnapshot } from '@nimiplatform/kit/ui/app-chrome';
@@ -10,7 +9,8 @@ import { ArrowLeft, ArrowRight, AudioLines, Fingerprint, ImagePlus, MessageCircl
 import { OddBureau } from './App.js';
 import type { Prop } from './game.js';
 import { errorMessage, photoFromFile, samplePhoto, type Photo } from './nimi.js';
-import { Setup, isConfigured } from './Setup.js';
+import { Setup, readBureauConfigured } from './Setup.js';
+import { useNimiShell } from '../shell/shell-context.js';
 import { MachineGame } from './MachineGame.js';
 import { StrikeGame } from './StrikeGame.js';
 import { PhotoStage } from './PhotoStage.js';
@@ -19,7 +19,7 @@ import type { PlayRound, PlaySave } from './play-rules.js';
 import './playground.css';
 
 export function Playground() {
-  const scope = useBureauScope();
+  const { scope, slotRevision } = useNimiShell();
   const { navigation, setLeaveGuard } = useAppNavigation();
   const route = useNimiNavigationSnapshot<OddBureauDestination>().current.destination.id;
   const [visitedSetup, setVisitedSetup] = useState(false), [visitedMystery, setVisitedMystery] = useState(false);
@@ -35,7 +35,7 @@ export function Playground() {
   function replacePhoto(next: Photo) { if (photoRef.current) URL.revokeObjectURL(photoRef.current.url); photoRef.current = next; setPhoto(next); }
   async function checkConfig() {
     if (!scope) return;
-    try { const config = await scope.client.aiConfig.get(); if (!scope.signal.aborted) setConfigured(isConfigured(config)); }
+    try { const ready = await readBureauConfigured(scope); if (!scope.signal.aborted) setConfigured(ready); }
     catch { if (!scope.signal.aborted) setConfigured(false); }
   }
   function settings() { void navigation.push({ id: 'setup' }); }
@@ -67,6 +67,9 @@ export function Playground() {
   useEffect(() => {
     if (!scope) return;
     void checkConfig();
+  }, [scope, slotRevision]);
+  useEffect(() => {
+    if (!scope) return;
     if (initialized.current) return;
     let live = true;
     void (async () => {

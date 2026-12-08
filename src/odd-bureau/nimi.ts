@@ -1,10 +1,10 @@
 // @nimi-authority: rule.odd-bureau.playground.language
 import { t, language, supportsLanguage } from './i18n.js';
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session';
+import type { NimiAppScope } from '@nimiplatform/app-shell';
 import { readNimiAppAssetBlob } from '@nimiplatform/kit/core/app-asset-media';
 import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app';
 import { runNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime';
-import { ExecutionMode, ScenarioType, VisionLocateGeometry } from '@nimiplatform/sdk/runtime/generated';
+import { ExecutionMode, RoutePolicyConstraint, ScenarioType, VisionLocateGeometry } from '@nimiplatform/sdk/runtime/generated';
 import { runRuntimeSpeechSynthesize } from '@nimiplatform/kit/features/generation/runtime';
 import { casePrompt, caseResponseFormat, dialoguePrompt, overlap, parseMystery, parseSession, propsFromLocate, type Character, type MoodId, type Prop, type Session } from './game.js';
 import type { JsonValue } from '@nimiplatform/sdk/types';
@@ -38,7 +38,13 @@ export async function textTurn(scope: NimiAppScope, prompt: string, signal: Abor
 } = {}): Promise<string> {
   signal = AbortSignal.any([scope.signal, signal]);
   signal.throwIfAborted();
-  const stream = await scope.client.ai.text.streamTurn({ messages: [{ role: 'user', text: prompt }], temperature: 0.8, maxTokens, responseFormat: options.responseFormat });
+  const stream = await scope.client.ai.text.streamTurn({
+    messages: [{ role: 'user', text: prompt }],
+    temperature: 0.8,
+    maxTokens,
+    responseFormat: options.responseFormat,
+    selection: { slotId: 'main' },
+  });
   let text = ''; let complete = false;
   const cancel = () => { void stream.cancel().catch(() => undefined); };
   signal.addEventListener('abort', cancel, { once: true });
@@ -83,9 +89,9 @@ export async function locatePhoto(scope: NimiAppScope, photo: Photo, signal: Abo
   for (const [query, label] of subjects) {
     signal.throwIfAborted();
     const located = await runNimiRuntimeScenarioJob({
-    ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai),
+    ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { slotId: 'vision' }),
     request: {
-      head: { appId: 'nimi.odd-bureau', subjectUserId: '', timeoutMs: 0 }, scenarioType: ScenarioType.VISION_LOCATE, executionMode: ExecutionMode.ASYNC_JOB,
+      head: { appId: 'nimi.odd-bureau', subjectUserId: '', timeoutMs: 0, routePolicy: RoutePolicyConstraint.UNSPECIFIED }, scenarioType: ScenarioType.VISION_LOCATE, executionMode: ExecutionMode.ASYNC_JOB,
       spec: { spec: { oneofKind: 'visionLocate', visionLocate: {
         imageArtifactId: upload.artifactId,
         query,
@@ -146,12 +152,12 @@ export function interrogate(scope: NimiAppScope, session: Session, character: Ch
 export async function speak(scope: NimiAppScope, text: string, signal: AbortSignal): Promise<string> {
   signal = AbortSignal.any([scope.signal, signal]);
   signal.throwIfAborted();
-  const catalog = await scope.client.aiConfig.listOptions({ kind: 'preset-voices' });
+  const catalog = await scope.client.aiConfig.listOptions({ kind: 'preset-voices', slotId: 'voice' });
   const voice = catalog.kind === 'preset-voices' ? catalog.options.find(option => supportsLanguage(option.supportedLangs)) : undefined;
   if (!voice) throw new Error(t("当前语音能力没有支持当前语言的声音。请在能力设置中选择支持此语言的语音模型。"));
   signal.throwIfAborted();
   const result = await runRuntimeSpeechSynthesize({
-    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai) }, appId: 'nimi.odd-bureau',
+    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { slotId: 'voice' }) }, appId: 'nimi.odd-bureau',
     text, language, audioFormat: 'wav', voiceRef: { kind: 'preset_voice_id', presetVoiceId: voice.voiceId }, scenarioId: crypto.randomUUID(), surfaceId: 'odd-bureau-witness',
     signal, abortReason: 'player-stopped-voice',
   });

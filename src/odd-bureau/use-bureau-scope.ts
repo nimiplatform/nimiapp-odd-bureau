@@ -1,7 +1,5 @@
-import { useNimiAppSession } from '@nimiplatform/kit/auth/app';
+import { useNimiShell } from '../shell/shell-context.js';
 
 export function useBureauScope() {
-  const { snapshot } = useNimiAppSession();
-  if (snapshot.webView) return snapshot.webView.scope;
-  return snapshot.runtime.status === 'connected' ? snapshot.runtime.scope : null;
+  return useNimiShell().scope;
 }

@@ -1,4 +1,4 @@
-import type { NimiAppScope } from '@nimiplatform/kit/core/app-session';
+import type { NimiAppScope } from '@nimiplatform/app-shell';
 import { readNimiAppAssetBlob } from '@nimiplatform/kit/core/app-asset-media';
 import { t, language } from './i18n.js';
 import type { Prop } from './game.js';
