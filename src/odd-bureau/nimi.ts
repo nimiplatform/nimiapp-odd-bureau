@@ -72,8 +72,19 @@ export async function locatePhoto(scope: NimiAppScope, photo: Photo, signal: Abo
   signal.throwIfAborted();
   let props = inventories.get(photo.blob);
   if (!props) {
-    const bytes = new Uint8Array(await photo.blob.arrayBuffer());
+    const [image, vision, story] = await Promise.all([
+      photo.blob.arrayBuffer(),
+      scope.client.aiConfig.get({ slotId: 'vision' }),
+      scope.client.aiConfig.get({ slotId: 'main' }),
+    ]);
     signal.throwIfAborted();
+    if (!vision.effectiveSelections.some(item => item.capabilityContract === 'vision.locate' && item.state === 'ready')) {
+      throw new Error(t("请用侧边的 Nimi 按钮选择物品识别模型，然后用这张照片重试。"));
+    }
+    if (!story.effectiveSelections.some(item => item.capabilityContract === 'text.generate' && item.state === 'ready')) {
+      throw new Error(t("请用侧边的 Nimi 按钮选择故事创作模型，然后用这张照片重试。"));
+    }
+    const bytes = new Uint8Array(image);
     const upload = await scope.client.ai.artifacts.uploadStream({ body: bytes, mimeType: 'image/jpeg', signal });
     signal.throwIfAborted();
   // A locate label may echo the query. Query one object category at a time;
@@ -135,7 +146,7 @@ export async function openCase(scope: NimiAppScope, photo: Photo, mood: MoodId, 
   const text = await textTurn(scope, casePrompt(props, mood), signal, 3500, { responseFormat: caseResponseFormat(props) }).catch(error => {
     const reason = typeof error === 'object' && error !== null && 'reasonCode' in error ? String(error.reasonCode) : '';
     if (reason.toUpperCase().replaceAll('-', '_') === 'AI_TEXT_BEHAVIOR_UNSUPPORTED') {
-      throw new Error(t("开案需要支持结构化输出的文字模型。请在「能力设置」里更换创作模型后重新开案。"));
+      throw new Error(t("请用侧边的 Nimi 按钮选择支持结构化输出的文字模型，再开案。"));
     }
     throw error;
   });
@@ -154,7 +165,7 @@ export async function speak(scope: NimiAppScope, text: string, signal: AbortSign
   signal.throwIfAborted();
   const catalog = await scope.client.aiConfig.listOptions({ kind: 'preset-voices', slotId: 'voice' });
   const voice = catalog.kind === 'preset-voices' ? catalog.options.find(option => supportsLanguage(option.supportedLangs)) : undefined;
-  if (!voice) throw new Error(t("当前语音能力没有支持当前语言的声音。请在能力设置中选择支持此语言的语音模型。"));
+  if (!voice) throw new Error(t("当前语音不支持这种语言。可以继续阅读，或用侧边的 Nimi 按钮更换语音模型。"));
   signal.throwIfAborted();
   const result = await runRuntimeSpeechSynthesize({
     runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { slotId: 'voice' }) }, appId: 'nimi.odd-bureau',
@@ -204,7 +215,7 @@ export async function restoreSession(scope: NimiAppScope): Promise<{ session: Se
 export function errorMessage(error: unknown): string {
   const reason = typeof error === 'object' && error !== null && 'reasonCode' in error ? String(error.reasonCode) : '';
   if (reason === 'ai-local-configuration-not-configured') return t("本机 AI 的运行环境还没有准备好。请在 Nimi 的 Runtime → 环境中准备对应能力的运行环境，然后回来重新开案。");
-  if (reason === 'ai-config-not-found' || reason === 'ai-config-invalid') return t("游乐场还没有接通所需能力。打开右上角「能力设置」，配置看见物品和创作玩法后再试。");
+  if (reason === 'ai-config-not-found' || reason === 'ai-config-invalid') return t("请用侧边的 Nimi 按钮检查这一步需要的模型，然后重试。");
   if (reason === 'ai-execution-interrupted') return t("Nimi 在本次操作中重新启动了。照片还在，你可以重新开案。");
   if (error instanceof Error) return error.message;
   return t("这次操作没有完成，请重试。");

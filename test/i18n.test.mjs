@@ -45,7 +45,6 @@ import { NimiShellProvider } from './src/shell/shell-context.tsx';
 import { Playground } from './src/odd-bureau/Playground.tsx';
 import { AppNavigationProvider } from './src/shell/routes/app-navigation.tsx';
 import { OddBureau } from './src/odd-bureau/App.tsx';
-import { Setup } from './src/odd-bureau/Setup.tsx';
 import { MachineGame } from './src/odd-bureau/MachineGame.tsx';
 import { StrikeGame } from './src/odd-bureau/StrikeGame.tsx';
 import { casePrompt, dialoguePrompt } from './src/odd-bureau/game.ts';
@@ -59,7 +58,7 @@ const strike={kind:'strike',plan:{title:'Fixture strike',situation:'Fixture situ
 export function inspect() {
  const scope={client:{},signal:new AbortController().signal,viewKey:'fixture'};
  const snapshot={identity:{status:'signed-in',user:{displayName:'Fixture'},viewKey:'fixture',signal:new AbortController().signal},runtime:{status:'connected',scope},busy:'none',issue:null,pendingRevocation:false,webView:null};
- const views={home:<AppNavigationProvider><Playground/></AppNavigationProvider>,mystery:<OddBureau/>,setup:<Setup onBack={()=>{}}/>,machine:<MachineGame photo={photo} objects={objects} round={machine} onChange={()=>{}}/>,strike:<StrikeGame photo={photo} objects={objects} round={strike} onChange={()=>{}} onRestart={()=>{}}/>};
+ const views={home:<AppNavigationProvider><Playground/></AppNavigationProvider>,mystery:<OddBureau/>,machine:<MachineGame photo={photo} objects={objects} round={machine} onChange={()=>{}}/>,strike:<StrikeGame photo={photo} objects={objects} round={strike} onChange={()=>{}} onRestart={()=>{}}/>};
  return {language,displayName,views:Object.fromEntries(Object.entries(views).map(([k,v])=>[k,renderToStaticMarkup(<NimiShellProvider value={{snapshot,scope}}>{v}</NimiShellProvider>)])),prompts:[casePrompt(objects,'missing'),machinePrompt(objects),strikePrompt(objects),proposalPrompt(strike.plan,objects,[],'Question'),performancePrompt(objects),dialoguePrompt({mystery:{incident:'Fixture incident'},messages:{}},{name:labels[0],persona:'Fixture persona',testimony:'Fixture testimony'},'Question')],ops:objects.map(p=>allowedOps(p.label)),carrier:localizeCarrierMessage('This App needs Nimi')};
 }
 export {parsePerformance};
@@ -87,17 +86,17 @@ console.log(JSON.stringify(result));`], { encoding: 'utf8', cwd: root });
     for (const prompt of data.prompts) assert.ok(prompt.includes(expected === 'zh' ? 'Simplified Chinese' : 'English'));
     for (const [view, html] of Object.entries(data.views)) {
       assert.ok(!html.includes('undefined'), view);
+      assert.doesNotMatch(html, /nimi-(?:status|model)-pill/, view);
       if (expected === 'en') assert.ok(!/[\u3400-\u9fff]/.test(html.replaceAll('奇物局', '')), `${view}: unexpected Chinese`);
     }
     assert.ok(data.views.home.includes(expected === 'zh' ? '让日常' : 'Let everyday life'));
-    assert.ok(data.views.setup.includes(expected === 'zh' ? '给游乐场接通 AI' : 'Connect the playground to AI'));
     assert.equal(data.carrier, expected === 'zh' ? '此 App 需要连接 Nimi' : 'This App needs Nimi');
     writeFileSync(join(artifactDirectory, `i18n-${systemLanguage}.json`), JSON.stringify(data, null, 2));
   });
 }
 
 test('all product message calls are present in the English catalog', () => {
-  for (const name of ['App.tsx','Playground.tsx','Setup.tsx','PhotoStage.tsx','MachineGame.tsx','StrikeGame.tsx','game.ts','play-rules.ts','play-runtime.ts','nimi.ts','tone-player.ts']) {
+  for (const name of ['App.tsx','Playground.tsx','PhotoStage.tsx','MachineGame.tsx','StrikeGame.tsx','game.ts','play-rules.ts','play-runtime.ts','nimi.ts','tone-player.ts']) {
     const path=join(root, 'src', 'odd-bureau', name);
     const source=ts.createSourceFile(path,readFileSync(path,'utf8'),ts.ScriptTarget.Latest,true);
     const visit=node=>{

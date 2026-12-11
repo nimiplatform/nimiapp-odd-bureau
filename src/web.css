@@ -7,15 +7,5 @@
 
 :root[data-nimi-scheme="dark"] {
   color-scheme: dark;
-  --bureau-settings-text: var(--nimi-text-primary);
-  --bureau-settings-secondary: var(--nimi-text-secondary);
-}
-[data-nimi-scheme="dark"] .odd-web-shell .setup-surface {
-  background: var(--nimi-surface-panel);
-  --nimi-text-primary: var(--bureau-settings-text);
-  --nimi-text-secondary: var(--bureau-settings-secondary);
-  color: var(--nimi-text-primary);
 }
 [data-nimi-scheme="dark"] .odd-web-shell .odd-bureau { --cabinet: #353078; }
-.bureau-connection { display: inline-flex; }
-[data-nimi-scheme="dark"] .bureau-connection { --nimi-text-primary: var(--bureau-settings-text); }

@@ -19,7 +19,7 @@
 .odd-bureau button:not(:disabled) { cursor: pointer; }
 .odd-bureau button:disabled { cursor: not-allowed; opacity: .5; }
 .odd-bureau button:focus-visible, .odd-bureau input:focus-visible { outline: 3px solid var(--mint); outline-offset: 4px; }
-.odd-bureau .case-panel button:focus-visible, .odd-bureau .case-panel input:focus-visible, .odd-bureau .setup-surface button:focus-visible, .odd-bureau .how-to button:focus-visible, .odd-bureau .bureau-error button:focus-visible { outline-color: #3b309b; }
+.odd-bureau .case-panel button:focus-visible, .odd-bureau .case-panel input:focus-visible, .odd-bureau .how-to button:focus-visible, .odd-bureau .bureau-error button:focus-visible { outline-color: #3b309b; }
 .object-hit:focus-visible { box-shadow: 0 0 0 7px #292045; }
 .odd-bureau ::selection { color: var(--ink); background: var(--mint); }
 .odd-bureau ::-webkit-scrollbar { width: 5px; }
@@ -32,7 +32,6 @@
 .wordmark-en { display: block; font-family: sans-serif; font-size: 9px; font-weight: 700; letter-spacing: .17em; margin-top: 7px; }
 .header-motto { font-size: 12px; color: #d8d1ff; padding-left: 28px; border-left: 1px solid #a199df; }
 .header-actions { display: flex; align-items: center; gap: 20px; margin-left: auto; }
-.nimi-credit { font-size: 10px; letter-spacing: .12em; color: #d8d1ff; }
 .odd-bureau .help-button { background: transparent; color: var(--panel); border-color: transparent; width: 40px; height: 40px; }
 .bureau-main { max-width: 1440px; margin: auto; padding: 16px 40px 20px; }
 .intro-line { display: flex; justify-content: space-between; align-items: flex-end; margin: 3px 0 34px; }
@@ -184,21 +183,12 @@
 .storage-note { font-size: 11px; color: #ede6ff; display: flex; gap: 14px; margin-top: 16px; }
 .storage-note button { background: none; border: 0; text-decoration: underline; text-underline-offset: 3px; color: var(--mint); }
 .file-input { display: none; }
-.setup-page { max-width: 960px; padding: 20px 30px 50px; margin: auto; }
-.setup-page h1 { font-family: inherit; font-size: 24px; font-weight: 600; margin: 28px 0 12px; }
-.setup-page > p { font-size: 13px; color: #e6dfff; margin-bottom: 25px; }
-.setup-surface { background: #faf9ff; color: var(--ink); padding: 22px; border-radius: 14px; }
-.setup-slots { display: flex; flex-direction: column; gap: 16px; }
-.setup-slot-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(59, 48, 155, 0.14); background: rgba(255, 255, 255, 0.72); flex-wrap: wrap; }
-.setup-slot-meta { min-width: 200px; flex: 1; }
-.setup-slot-meta strong { display: block; font-size: 15px; font-weight: 600; margin-bottom: 4px; }
-.setup-slot-meta p { margin: 0; font-size: 13px; opacity: 0.78; }
 @media (min-width: 1500px) { .intro-line { margin-top: 15px; margin-bottom: 42px; } }
 @media (min-width: 851px) and (max-width: 1250px) { .welcome-stamp { display: none; } .bureau-header { padding-top: 17px; padding-bottom: 17px; } .intro-line { margin-bottom: 24px; } .start-panel { padding-top: 26px; padding-bottom: 23px; } }
 @media (max-width: 1150px) { .bureau-main { padding: 15px 24px 20px; } .bureau-header { padding: 20px 24px; } .arcade { grid-template-columns: minmax(0,1fr) 325px; } .start-panel { padding: 27px 24px; } .play-note { display: none; } .scene-top { padding: 0 18px; } .cast-key .prop-portrait { width: 40px; height: 40px; } }
 @media (max-width: 850px) {
   .bureau-main { padding: 10px 18px 20px; } .bureau-header { padding: 20px 21px; gap: 20px; }
-  .header-motto { display: none; } .nimi-credit { font-size: 8px; }
+  .header-motto { display: none; }
   .intro-line { margin-bottom: 25px; } .intro-line h1 { font-size: 47px; } .intro-line p { font-size: 12px; max-width: 29em; }
   .arcade { grid-template-columns: minmax(0,1fr); border-radius: 16px; }
   .photo-frame { min-height: 0; }
@@ -217,7 +207,7 @@
   .bureau-main { padding: 7px 12px 20px; } .bureau-header { padding: 20px 17px; }
   .intro-line { padding: 7px 5px; } .intro-line h1 { font-size: 43px; line-height: 1.2; } .intro-line h1 br { display: block; }
   .intro-line p { line-height: 1.9; max-width: 25em; } .wordmark > span { font-size: 25px; }
-  .wordmark-en { font-size: 8px; } .header-actions { gap: 5px; } .nimi-credit { display: none; }
+  .wordmark-en { font-size: 8px; } .header-actions { gap: 5px; }
   .scene-top { height: 41px; padding: 0 14px; font-size: 9px; } .scene-top > span:last-child { max-width: 95px; }
   .photo-frame { margin: 0 8px; border-radius: 7px; } .sample-tag { font-size: 8px; bottom: 8px; left: 8px; padding: 4px 7px; }
   .scene-bottom { padding: 10px 14px; font-size: 10px; min-height: 40px; }

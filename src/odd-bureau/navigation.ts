@@ -1,7 +1,7 @@
 import { createNimiNavigation, type NimiNavigationLeaveGuard } from '@nimiplatform/kit/core/navigation';
 
 export type OddBureauDestination =
-  | { readonly id: 'home' | 'setup' | 'mystery' }
+  | { readonly id: 'home' | 'mystery' }
   | { readonly id: 'round'; readonly roundId: string };
 
 export function validateOddBureauDestination(value: unknown): OddBureauDestination {
@@ -14,10 +14,10 @@ export function validateOddBureauDestination(value: unknown): OddBureauDestinati
     }
     return { id: 'round', roundId: input.roundId };
   }
-  if (Object.keys(input).length !== 1 || !['home', 'setup', 'mystery'].includes(String(input.id))) {
+  if (Object.keys(input).length !== 1 || !['home', 'mystery'].includes(String(input.id))) {
     throw new Error('Unknown Odd Bureau destination.');
   }
-  return { id: input.id as 'home' | 'setup' | 'mystery' };
+  return { id: input.id as 'home' | 'mystery' };
 }
 
 export function createOddBureauNavigation(beforeLeave?: NimiNavigationLeaveGuard<OddBureauDestination>) {

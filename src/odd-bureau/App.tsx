@@ -1,11 +1,9 @@
-import { BureauConnection } from './BureauConnection.js';
 import { t, language } from './i18n.js';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Button, IconButton, TextField } from '@nimiplatform/kit/ui';
-import { ArrowLeft, ArrowRight, AudioLines, Check, CheckCheck, ChevronRight, CircleHelp, Fingerprint, ImagePlus, Lightbulb, MessageCircle, MousePointer2, Search, Send, Settings2, Sparkles, Square, Volume2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, AudioLines, Check, CheckCheck, ChevronRight, CircleHelp, Fingerprint, ImagePlus, Lightbulb, MessageCircle, MousePointer2, Search, Send, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { MOODS, canAccuse, hitProp, type Character, type MoodId, type Prop, type Session } from './game.js';
 import { errorMessage, interrogate, openCase, photoFromFile, restoreSession, samplePhoto, savePhoto, saveSession, speak, type Photo, type Stage } from './nimi.js';
-import { Setup, readBureauConfigured } from './Setup.js';
 import { useNimiShell } from '../shell/shell-context.js';
 import './odd-bureau.css';
 
@@ -18,7 +16,7 @@ function PropPortrait({ prop, photo, className = '' }: { prop: Prop; photo: Phot
 }
 
 export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: () => void; active?: boolean; onBusyChange?: (busy: boolean) => void } = {}) {
-  const { scope, slotRevision } = useNimiShell();
+  const { scope } = useNimiShell();
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [mood, setMood] = useState<MoodId>('missing');
@@ -39,8 +37,6 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
   const [miss, setMiss] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [booting, setBooting] = useState(true);
-  const [showSetup, setShowSetup] = useState(false);
-  const [configured, setConfigured] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const operation = useRef<AbortController | null>(null);
   const voiceOperation = useRef<AbortController | null>(null);
@@ -54,11 +50,6 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
   const busy = booting || !!stage || talking;
   useEffect(() => { onBusyChange?.(active && busy); return () => onBusyChange?.(false); }, [active, busy, onBusyChange]);
   useEffect(() => { if (!active) stopVoice(); }, [active]);
-  async function checkConfiguration() {
-    if (!scope) return;
-    try { const ready = await readBureauConfigured(scope); if (!scope.signal.aborted) setConfigured(ready); }
-    catch { if (!scope.signal.aborted) setConfigured(false); }
-  }
 
   function replacePhoto(next: Photo) {
     const previous = photoRef.current;
@@ -77,10 +68,6 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
     setVoiceState('idle');
   }
 
-  useEffect(() => {
-    if (!scope) return;
-    void checkConfiguration();
-  }, [scope, slotRevision]);
   useEffect(() => {
     if (!scope) return;
     if (initialized.current) return;
@@ -121,7 +108,6 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
 
   async function startCase() {
     if (!scope || !photo || busy || photoRequest.current || operation.current) return;
-    if (!configured) { setShowSetup(true); return; }
     stopVoice(); setError(''); setStorageNote(''); setAccusing(false); setConfirmAccusation(null); setShowHint(false); setSelected(null); setPanel('witness'); setFoundProps([]);
     const controller = new AbortController(); operation.current = controller;
     try {
@@ -194,12 +180,12 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
     <header className="bureau-header">
       <button className="wordmark" onClick={() => setShowHelp(value => !value)} aria-label={t("奇物局，查看玩法")}><Fingerprint size={33} strokeWidth={1.7} /><span>{t("奇物局")}<span className="wordmark-en">{language === 'zh' ? 'ODD BUREAU' : '奇物局'}</span></span></button>
       {onExit ? <Button className="quiet-button" onClick={onExit} disabled={busy}>{t("返回游乐场")}</Button> : <p className="header-motto">{t("万物都有点可疑。")}</p>}
-      <div className="header-actions"><BureauConnection /><span className="nimi-credit">POWERED BY NIMI</span><IconButton className="help-button" icon={<Settings2 size={20} />} aria-label={t("能力设置")} onClick={() => { stopVoice(); setShowSetup(value => !value); }} disabled={busy}/><IconButton className="help-button" icon={<CircleHelp size={21} />} aria-label={t("怎么玩")} onClick={() => setShowHelp(value => !value)} /></div>
+      <div className="header-actions"><IconButton className="help-button" icon={<CircleHelp size={21} />} aria-label={t("怎么玩")} onClick={() => setShowHelp(value => !value)} /></div>
     </header>
 
     {showHelp && <div className="how-to"><div><strong>{t("一张照片，一桩荒诞小案。")}</strong><p>{t("选一张至少有 3 件独立物品的照片。开案后点击照片里的物品，听它们说话，收集关键证词，最后指认嫌疑物。所有故事均为 AI 创作的虚构故事。")}</p><p>{t("物品位置由 Nimi 视觉定位；文字和可选语音使用 Nimi 中已配置的能力。照片会交给所选能力处理。")}</p></div><IconButton icon={<X size={18} />} aria-label={t("关闭玩法说明")} onClick={() => setShowHelp(false)} /></div>}
 
-    {showSetup ? <Setup onBack={() => { setShowSetup(false); setError(''); void checkConfiguration(); }} /> : <main className={`bureau-main ${session ? 'in-case' : 'at-home'}`}>
+    <main className={`bureau-main ${session ? 'in-case' : 'at-home'}`}>
       {!session && <div className="intro-line"><div><h1>{t("照片里的家伙，")}<br />{t("有")}<span className="trouble-word">{t("事")}</span>{t("瞒着你。")}</h1><p>{t("给日常拍张照。让物品开口，破一桩只有你能遇见的怪案。")}</p></div><div className="play-note"><span className="play-note-title">{t("今日营业")}</span><span>{t("荒诞推理 / 一张照片 / 无限可能")}</span><MousePointer2 size={23}/></div></div>}
       {session && <div className="case-heading"><div><h1>{session.mystery.title}</h1><p>{session.mystery.incident}</p></div><Button className="quiet-button" leadingIcon={<ArrowLeft size={16}/>} onClick={newCase} disabled={busy}>{t("换个案件")}</Button></div>}
 
@@ -248,8 +234,8 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
             <div className="welcome-stamp"><Fingerprint size={43} strokeWidth={1.4}/><span>{t("奇物调查员")}<br/><b>{t("入局邀请")}</b></span><Sparkles className="stamp-spark" size={19}/></div>
             <h2>{t("今天，查点什么？")}</h2><p className="panel-intro">{t("物品们有自己的小秘密。")}<br/>{t("挑一种故事，让它们露出马脚。")}</p>
             <div className="mood-options" role="group" aria-label={t("选择案件风格")}>{MOODS.map((item, index) => <button key={item.id} className={`mood-key ${mood === item.id ? 'active' : ''}`} onClick={() => setMood(item.id)} disabled={busy} aria-pressed={mood === item.id}><span className="mood-symbol">{index === 0 ? <Search/> : index === 1 ? <AudioLines/> : <Sparkles/>}</span><span><b>{item.name}</b><small>{item.hint}</small></span><span className="mood-check">{mood === item.id ? <Check size={15}/> : null}</span></button>)}</div>
-            <div className="start-actions"><Button className="primary-key" leadingIcon={<Fingerprint size={22}/>} trailingIcon={<ArrowRight size={20}/>} onClick={() => void startCase()} disabled={!scope || !photo || booting || busy}>{stage ? t("正在开案…") : configured ? t("就用这张，开案") : t("先接通 AI，准备开案")}</Button><Button className="upload-key" leadingIcon={<ImagePlus size={18}/>} onClick={() => input.current?.click()} disabled={busy}>{t("换成我的照片")}</Button></div>
-            <p className="first-play-note">{t("第一次？直接用这张照片玩。")}<br/>{t("无需写提示词，也不需要先想一个故事。")}</p>
+            <div className="start-actions"><Button className="primary-key" leadingIcon={<Fingerprint size={22}/>} trailingIcon={<ArrowRight size={20}/>} onClick={() => void startCase()} disabled={!scope || !photo || booting || busy}>{stage ? t("正在开案…") : t("就用这张，开案")}</Button><Button className="upload-key" leadingIcon={<ImagePlus size={18}/>} onClick={() => input.current?.click()} disabled={busy}>{t("换成我的照片")}</Button></div>
+            {photo && <p className="first-play-note">{photo.source === 'sample' ? t("第一次？直接用这张照片玩。") : t("选择云端识别时，照片会发给所选服务。请避开人脸和私人信息。")}</p>}
           </> : complete ? <div className="reveal-panel">
             <div className="solved-mark"><CheckCheck size={31}/></div><h2>{session.accusation === session.mystery.culpritId ? t("日常，果然不简单。") : t("这次被它骗到了。")}</h2><p className="culprit-name">{t("幕后搞事的：")}<strong>{culprit?.name}</strong></p><p className="resolution">{session.mystery.resolution}</p>
             <div className="reasoning"><h3>{t("把这几句话连起来")}</h3>{session.mystery.decisiveEvidenceIds.map(id => { const c = session.mystery.characters.find(c => c.objectId === id)!; return <p key={id}><b>{c.name}</b><span>{c.testimony}</span>{!session.evidence.includes(id) && <small>{t("这条证词，本局还没收集")}</small>}</p>; })}</div>
@@ -271,10 +257,10 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
           </>}
         </aside>
       </div>
-      {error && <div className="bureau-error" role="alert"><div><strong>{t("这一步还没完成")}</strong><p>{error}</p><button className="quiet-button" disabled={!scope || busy} onClick={() => setShowSetup(true)}>{t("能力设置")}</button></div><IconButton icon={<X size={18}/>} aria-label={t("收起提示")} onClick={() => setError('')}/></div>}
+      {error && <div className="bureau-error" role="alert"><div><strong>{t("这一步还没完成")}</strong><p>{error}</p></div><IconButton icon={<X size={18}/>} aria-label={t("收起提示")} onClick={() => setError('')}/></div>}
       {storageNote && <div className="storage-note" role="status"><span>{storageNote}</span>{session?.photoPath && <button disabled={!scope} onClick={() => persist(session)}>{t("重试保存")}</button>}</div>}
       <footer className="bureau-footer"><span>{t("物品的故事由 AI 创作，纯属虚构。")}</span><span>{t("发现 → 盘问 → 连起线索 → 揭晓")}</span></footer>
-    </main>}
+    </main>
     <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="file-input" aria-label={t("选择案件照片")} onChange={event => void onFile(event)}/>
   </div>;
 }

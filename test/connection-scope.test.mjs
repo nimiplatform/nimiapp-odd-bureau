@@ -15,9 +15,31 @@ const { persistPlay } = await import(new URL('play-runtime.js', output));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const scopeFor = client => { const controller = new AbortController(); return { client, signal: controller.signal, viewKey: 'test', controller }; };
 
+const readySlots = {
+  async get({ slotId }) {
+    const capabilityContract = { vision: 'vision.locate', main: 'text.generate' }[slotId];
+    assert.ok(capabilityContract, 'speech should be optional');
+    return { effectiveSelections: [{ capabilityContract, state: 'ready' }] };
+  },
+};
+
+test('a missing story model keeps the photo off the upload path until the next attempt', async () => {
+  const photo = { blob: new Blob(['photo']) };
+  let uploads = 0;
+  const scope = scopeFor({
+    aiConfig: { get: input => input.slotId === 'main' ? { effectiveSelections: [] } : readySlots.get(input) },
+    ai: { artifacts: { uploadStream() { uploads++; throw new Error('upload reached'); } } },
+  });
+  await assert.rejects(locatePhoto(scope, photo, scope.signal), /故事创作|storytelling/);
+  assert.equal(uploads, 0);
+  scope.client.aiConfig = readySlots;
+  await assert.rejects(locatePhoto(scope, photo, scope.signal), /upload reached/);
+  assert.equal(uploads, 1);
+});
+
 test('disconnect while reading an image prevents the later artifact upload', async () => {
   const bytes = deferred(); let uploaded = false;
-  const scope = scopeFor({ ai: { artifacts: { uploadStream() { uploaded = true; } } } });
+  const scope = scopeFor({ aiConfig: readySlots, ai: { artifacts: { uploadStream() { uploaded = true; } } } });
   const operation = locatePhoto(scope, { blob: { arrayBuffer: () => bytes.promise } }, new AbortController().signal);
   scope.controller.abort(); bytes.resolve(new ArrayBuffer(4));
   await assert.rejects(operation, { name: 'AbortError' }); assert.equal(uploaded, false);
@@ -26,7 +48,7 @@ test('disconnect while reading an image prevents the later artifact upload', asy
 test('canceling a case interrupts its photo upload before vision runs', async () => {
   const started = deferred();
   const cases = new AbortController();
-  const scope = scopeFor({ ai: { artifacts: {
+  const scope = scopeFor({ aiConfig: readySlots, ai: { artifacts: {
     uploadStream({ body, mimeType, signal }) {
       assert.deepEqual(body, new Uint8Array([1, 2, 3]));
       assert.equal(mimeType, 'image/jpeg');
