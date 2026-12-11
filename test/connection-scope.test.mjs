@@ -17,10 +17,29 @@ const scopeFor = client => { const controller = new AbortController(); return { 
 
 test('disconnect while reading an image prevents the later artifact upload', async () => {
   const bytes = deferred(); let uploaded = false;
-  const scope = scopeFor({ ai: { artifacts: { upload() { uploaded = true; } } } });
+  const scope = scopeFor({ ai: { artifacts: { uploadStream() { uploaded = true; } } } });
   const operation = locatePhoto(scope, { blob: { arrayBuffer: () => bytes.promise } }, new AbortController().signal);
   scope.controller.abort(); bytes.resolve(new ArrayBuffer(4));
   await assert.rejects(operation, { name: 'AbortError' }); assert.equal(uploaded, false);
+});
+
+test('canceling a case interrupts its photo upload before vision runs', async () => {
+  const started = deferred();
+  const cases = new AbortController();
+  const scope = scopeFor({ ai: { artifacts: {
+    uploadStream({ body, mimeType, signal }) {
+      assert.deepEqual(body, new Uint8Array([1, 2, 3]));
+      assert.equal(mimeType, 'image/jpeg');
+      started.resolve();
+      return new Promise((_, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    },
+  } } });
+  const operation = locatePhoto(scope, { blob: new Blob([new Uint8Array([1, 2, 3])]) }, cases.signal);
+  await started.promise;
+  cases.abort();
+  await assert.rejects(operation, { name: 'AbortError' });
 });
 
 test('disconnect cancels a running text stream and cannot produce a completed story', async () => {

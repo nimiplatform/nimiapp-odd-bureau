@@ -74,7 +74,7 @@ export async function locatePhoto(scope: NimiAppScope, photo: Photo, signal: Abo
   if (!props) {
     const bytes = new Uint8Array(await photo.blob.arrayBuffer());
     signal.throwIfAborted();
-    const upload = await scope.client.ai.artifacts.upload({ bytes, mimeType: 'image/jpeg' });
+    const upload = await scope.client.ai.artifacts.uploadStream({ body: bytes, mimeType: 'image/jpeg', signal });
     signal.throwIfAborted();
   // A locate label may echo the query. Query one object category at a time;
   // a match supplies its real geometry, while its identity comes from that exact query.
