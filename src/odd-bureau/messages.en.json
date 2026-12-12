@@ -1,5 +1,4 @@
 {
-  "主电脑连接已中断。可以继续编辑，重连后再提交。": "Your PC is disconnected. Keep editing, then reconnect to submit.",
   "本局暂未保存。请保持窗口打开，稍后可重试保存。": "This case has not been saved. Keep this window open and try saving again later.",
   "暂时无法读取上次的案卷；仍可开始新案件。": "We couldn't read the previous case. You can still start a new one.",
   "照片暂未保存，本局仍可游玩。请保持窗口打开。": "The photo wasn't saved, but you can still play this round. Just keep this window open.",
@@ -427,10 +426,15 @@
   "离线级别：{0}": "Offline tier: {0}",
   "语音模型没有成功载入。请在 Nimi 中检查语音能力的模型和运行环境，准备好后再试；你仍可继续阅读。": "The speech model could not load. Check its model and execution environment in Nimi, then try again when ready. You can keep reading.",
   "已由 Nimi 配置的其他能力": "Another capability configured in Nimi",
-  "请用侧边的 Nimi 按钮选择支持结构化输出的文字模型，再开案。": "Use the Nimi button on the side to select a text model with structured output, then reopen the case.",
-  "当前语音不支持这种语言。可以继续阅读，或用侧边的 Nimi 按钮更换语音模型。": "No voice supports this language. Keep reading or use the Nimi button on the side to choose a different speech model.",
   "请用侧边的 Nimi 按钮检查这一步需要的模型，然后重试。": "Check the model for this step using the Nimi button on the side, then try again.",
-  "请用侧边的 Nimi 按钮选择物品识别模型，然后用这张照片重试。": "Use the Nimi button on the side to select an object detection model. Then try this photo again.",
-  "请用侧边的 Nimi 按钮选择故事创作模型，然后用这张照片重试。": "Use the Nimi button on the side to select a storytelling model. Then try this photo again.",
-  "选择云端识别时，照片会发给所选服务。请避开人脸和私人信息。": "Cloud detection sends your photo to the selected service. Keep faces and private details out of the frame."
+  "选择云端识别时，照片会发给所选服务。请避开人脸和私人信息。": "Cloud detection sends your photo to the selected service. Keep faces and private details out of the frame.",
+  "需要物品识别模型。选好后可以用这张照片重试。": "Choose an object detection model, then try this photo again.",
+  "需要故事创作模型。选好后可以用这张照片重试。": "Choose a storytelling model, then try this photo again.",
+  "开案需要支持结构化输出的文字模型。": "Choose a writing model that supports structured output to open the case.",
+  "朗读需要语音模型。你也可以继续阅读。": "Choose a speech model to hear the dialogue, or keep reading.",
+  "当前声音不支持这种语言。可以换个声音，或继续阅读。": "This voice is unavailable for your language. Choose another voice or keep reading.",
+  "模型设置已更新，可以重试了。": "Model settings changed. You can try again.",
+  "继续这局游戏需要故事创作模型。": "Choose a storytelling model to continue this round.",
+  "选择模型": "Choose model",
+  "检查声音": "Check voice"
 }

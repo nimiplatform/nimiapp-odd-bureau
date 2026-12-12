@@ -7,7 +7,8 @@ import { Button, IconButton } from '@nimiplatform/kit/ui';
 import { ArrowLeft, ArrowRight, AudioLines, Fingerprint, ImagePlus, MessageCircle, Search, Sparkles, X } from 'lucide-react';
 import { OddBureau } from './App.js';
 import type { Prop } from './game.js';
-import { errorMessage, photoFromFile, samplePhoto, type Photo } from './nimi.js';
+import { describeProblem } from './model-recovery.js';
+import { photoFromFile, samplePhoto, type Photo } from './nimi.js';
 import { useNimiShell } from '../shell/shell-context.js';
 import { MachineGame } from './MachineGame.js';
 import { StrikeGame } from './StrikeGame.js';
@@ -26,7 +27,7 @@ export function Playground() {
   const [kind, setKind] = useState<PlayRound['kind']>('machine');
   const [photo, setPhoto] = useState<Photo | null>(null), [save, setSave] = useState<PlaySave | null>(null);
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [status, setStatus] = useState(''), [found, setFound] = useState<Prop[]>([]);
-  const [error, setError] = useState(''), [saveNote, setSaveNote] = useState(''), [dragging, setDragging] = useState(false);
+  const [error, setError] = useState<ReturnType<typeof describeProblem>>(''), [saveNote, setSaveNote] = useState(''), [dragging, setDragging] = useState(false);
   const file = useRef<HTMLInputElement>(null), photoRef = useRef<Photo | null>(null), saveRef = useRef<PlaySave | null>(null), operation = useRef<AbortController | null>(null), photoRequest = useRef<AbortController | null>(null), writeQueue = useRef(Promise.resolve());
   const initialized = useRef(false);
   const unavailable = loading || busy;
@@ -66,7 +67,7 @@ export function Playground() {
         if (restored) { replacePhoto(restored.photo); saveRef.current = restored.save; setSave(restored.save); setKind(restored.save.round.kind); void navigation.replace({ id: 'round', roundId: restored.save.id }); return; }
       } catch (e) { if (live && !(typeof e === 'object' && e !== null && 'reasonCode' in e && e.reasonCode === 'not-found')) setSaveNote(t("上次的游乐场没有完整读到，仍可用新照片开一局。")); }
       try { const next = await samplePhoto(); if (live) replacePhoto(next); else URL.revokeObjectURL(next.url); }
-      catch (e) { if (live) setError(errorMessage(e)); }
+      catch (e) { if (live) setError(describeProblem(e)); }
     })().finally(() => { if (live) { initialized.current = true; setLoading(false); } });
     return () => { live = false; };
   }, [scope]);
@@ -82,7 +83,7 @@ export function Playground() {
       const next = await photoFromFile(file, file.name.replace(/\.[^.]+$/, ''));
       if (controller.signal.aborted) { URL.revokeObjectURL(next.url); return; }
       replacePhoto(next); saveRef.current = null; setSave(null); setSaveNote(''); setFound([]); void navigation.replace({ id: 'home' });
-    } catch (e) { if (!controller.signal.aborted) setError(errorMessage(e)); }
+    } catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
     finally { if (photoRequest.current === controller) { photoRequest.current = null; if (!controller.signal.aborted) setLoading(false); } }
   }
   async function begin() {
@@ -92,7 +93,7 @@ export function Playground() {
     try {
       const next = await preparePlay(scope, photo, kind, controller.signal, setStatus, setFound);
       controller.signal.throwIfAborted(); saveRef.current = next; setSave(next); persist(next, photo); void navigation.push({ id: 'round', roundId: next.id });
-    } catch (e) { if (!controller.signal.aborted) setError(errorMessage(e)); }
+    } catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
     finally { if (operation.current === controller) { operation.current = null; setBusy(false); setStatus(''); } }
   }
   return <><div hidden={route !== 'mystery'}>{(route === 'mystery' || visitedMystery) && <OddBureau active={route === 'mystery'} onBusyChange={setMysteryBusy} onExit={() => void navigation.push({ id: 'home' })}/>}</div>

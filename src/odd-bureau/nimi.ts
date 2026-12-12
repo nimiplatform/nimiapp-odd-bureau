@@ -1,6 +1,7 @@
 // @nimi-authority: rule.odd-bureau.playground.language
 import { t, language, supportsLanguage } from './i18n.js';
 import type { NimiAppScope } from '@nimiplatform/app-shell';
+import { runtimeAIConfigStructToJson } from '@nimiplatform/sdk/ai';
 import { readNimiAppAssetBlob } from '@nimiplatform/kit/core/app-asset-media';
 import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app';
 import { runNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime';
@@ -11,6 +12,32 @@ import type { JsonValue } from '@nimiplatform/sdk/types';
 
 export type Photo = { url: string; blob: Blob; name: string; width: number; height: number; source: 'sample' | 'upload' };
 export type Stage = 'locating' | 'writing';
+export class ModelRequired extends Error {
+  readonly slotId: 'main' | 'voice' | 'vision';
+
+  constructor(slotId: ModelRequired['slotId'], message: string) {
+    super(message);
+    this.slotId = slotId;
+  }
+}
+
+function configError(error: unknown, slotId: ModelRequired['slotId']): unknown {
+  const code = typeof error === 'object' && error !== null && 'reasonCode' in error
+    ? String(error.reasonCode).toUpperCase().replaceAll('-', '_') : '';
+  if (code !== 'AI_CONFIG_NOT_FOUND' && code !== 'AI_CONFIG_INVALID') return error;
+  if (slotId === 'voice') return new ModelRequired(slotId, t("朗读需要语音模型。你也可以继续阅读。"));
+  if (slotId === 'vision') return new ModelRequired(slotId, t("需要物品识别模型。选好后可以用这张照片重试。"));
+  return new ModelRequired(slotId, t("继续这局游戏需要故事创作模型。"));
+}
+
+async function readSlot(scope: NimiAppScope, slotId: ModelRequired['slotId']) {
+  try {
+    return await scope.client.aiConfig.get({ slotId });
+  } catch (error) {
+    throw configError(error, slotId);
+  }
+}
+
 const inventories = new WeakMap<Blob, Prop[]>();
 
 export async function photoFromFile(file: Blob, name: string): Promise<Photo> {
@@ -38,17 +65,18 @@ export async function textTurn(scope: NimiAppScope, prompt: string, signal: Abor
 } = {}): Promise<string> {
   signal = AbortSignal.any([scope.signal, signal]);
   signal.throwIfAborted();
-  const stream = await scope.client.ai.text.streamTurn({
-    messages: [{ role: 'user', text: prompt }],
-    temperature: 0.8,
-    maxTokens,
-    responseFormat: options.responseFormat,
-    selection: { slotId: 'main' },
-  });
-  let text = ''; let complete = false;
-  const cancel = () => { void stream.cancel().catch(() => undefined); };
-  signal.addEventListener('abort', cancel, { once: true });
+  let stream: Awaited<ReturnType<typeof scope.client.ai.text.streamTurn>> | undefined;
+  const cancel = () => { void stream?.cancel().catch(() => undefined); };
   try {
+    stream = await scope.client.ai.text.streamTurn({
+      messages: [{ role: 'user', text: prompt }],
+      temperature: 0.8,
+      maxTokens,
+      responseFormat: options.responseFormat,
+      selection: { slotId: 'main' },
+    });
+    let text = ''; let complete = false;
+    signal.addEventListener('abort', cancel, { once: true });
     signal.throwIfAborted();
     for await (const event of stream) {
       signal.throwIfAborted();
@@ -63,7 +91,12 @@ export async function textTurn(scope: NimiAppScope, prompt: string, signal: Abor
     }
     if (!complete || !text.trim()) throw new Error(t("没有收到完整的故事，请重试。"));
     return text;
-  } finally { signal.removeEventListener('abort', cancel); await stream.cancel().catch(() => undefined); }
+  } catch (error) {
+    throw configError(error, 'main');
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    await stream?.cancel().catch(() => undefined);
+  }
 }
 
 // @nimi-authority: rule.nimi.sdks.feature-clients.r102
@@ -74,15 +107,15 @@ export async function locatePhoto(scope: NimiAppScope, photo: Photo, signal: Abo
   if (!props) {
     const [image, vision, story] = await Promise.all([
       photo.blob.arrayBuffer(),
-      scope.client.aiConfig.get({ slotId: 'vision' }),
-      scope.client.aiConfig.get({ slotId: 'main' }),
+      readSlot(scope, 'vision'),
+      readSlot(scope, 'main'),
     ]);
     signal.throwIfAborted();
     if (!vision.effectiveSelections.some(item => item.capabilityContract === 'vision.locate' && item.state === 'ready')) {
-      throw new Error(t("请用侧边的 Nimi 按钮选择物品识别模型，然后用这张照片重试。"));
+      throw new ModelRequired('vision', t("需要物品识别模型。选好后可以用这张照片重试。"));
     }
     if (!story.effectiveSelections.some(item => item.capabilityContract === 'text.generate' && item.state === 'ready')) {
-      throw new Error(t("请用侧边的 Nimi 按钮选择故事创作模型，然后用这张照片重试。"));
+      throw new ModelRequired('main', t("需要故事创作模型。选好后可以用这张照片重试。"));
     }
     const bytes = new Uint8Array(image);
     const upload = await scope.client.ai.artifacts.uploadStream({ body: bytes, mimeType: 'image/jpeg', signal });
@@ -146,7 +179,7 @@ export async function openCase(scope: NimiAppScope, photo: Photo, mood: MoodId, 
   const text = await textTurn(scope, casePrompt(props, mood), signal, 3500, { responseFormat: caseResponseFormat(props) }).catch(error => {
     const reason = typeof error === 'object' && error !== null && 'reasonCode' in error ? String(error.reasonCode) : '';
     if (reason.toUpperCase().replaceAll('-', '_') === 'AI_TEXT_BEHAVIOR_UNSUPPORTED') {
-      throw new Error(t("请用侧边的 Nimi 按钮选择支持结构化输出的文字模型，再开案。"));
+      throw new ModelRequired('main', t("开案需要支持结构化输出的文字模型。"));
     }
     throw error;
   });
@@ -163,12 +196,18 @@ export function interrogate(scope: NimiAppScope, session: Session, character: Ch
 export async function speak(scope: NimiAppScope, text: string, signal: AbortSignal): Promise<string> {
   signal = AbortSignal.any([scope.signal, signal]);
   signal.throwIfAborted();
-  const catalog = await scope.client.aiConfig.listOptions({ kind: 'preset-voices', slotId: 'voice' });
-  const voice = catalog.kind === 'preset-voices' ? catalog.options.find(option => supportsLanguage(option.supportedLangs)) : undefined;
-  if (!voice) throw new Error(t("当前语音不支持这种语言。可以继续阅读，或用侧边的 Nimi 按钮更换语音模型。"));
+  const snapshot = await readSlot(scope, 'voice');
   signal.throwIfAborted();
+  const intent = snapshot.config?.capabilities.find(item => item.capabilityContract === 'audio.synthesize');
+  if (!intent) throw new ModelRequired('voice', t("朗读需要语音模型。你也可以继续阅读。"));
+  const chosen = runtimeAIConfigStructToJson(intent.defaults).voiceId;
+  const catalog = await scope.client.aiConfig.listOptions({ kind: 'preset-voices', slotId: 'voice' });
+  signal.throwIfAborted();
+  const voice = catalog.kind === 'preset-voices' && catalog.options.find(option =>
+    (!chosen || option.voiceId === chosen) && supportsLanguage(option.supportedLangs));
+  if (!voice) throw new ModelRequired('voice', t("当前声音不支持这种语言。可以换个声音，或继续阅读。"));
   const result = await runRuntimeSpeechSynthesize({
-    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { slotId: 'voice' }) }, appId: 'nimi.odd-bureau',
+    runtime: { ai: createNimiLocalAppRuntimeScenarioJobClient(scope.client.ai, { selection: { slotId: 'voice', expectedRevision: snapshot.revision } }) }, appId: 'nimi.odd-bureau',
     text, language, audioFormat: 'wav', voiceRef: { kind: 'preset_voice_id', presetVoiceId: voice.voiceId }, scenarioId: crypto.randomUUID(), surfaceId: 'odd-bureau-witness',
     signal, abortReason: 'player-stopped-voice',
   });

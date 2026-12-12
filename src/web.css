@@ -3,7 +3,6 @@
 .odd-web-shell { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 .odd-web-shell > .contents { min-height: 0; }
 .odd-web-shell .app-shell { flex: 1; min-height: 0; }
-.bureau-reconnecting { padding: .65rem 1rem; background: #fff0cb; color: #49370a; text-align: center; }
 
 :root[data-nimi-scheme="dark"] {
   color-scheme: dark;

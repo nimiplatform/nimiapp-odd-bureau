@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { nimiRuntimeJsonToProtoStruct } from '@nimiplatform/sdk/ai';
 import { build } from 'esbuild';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +11,7 @@ const output = new URL('../.nimi/local/scope-tests/', import.meta.url);
 mkdirSync(output, { recursive: true });
 await build({ entryPoints: ['src/odd-bureau/nimi.ts', 'src/odd-bureau/play-runtime.ts'],
   outdir: fileURLToPath(output), bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent' });
-const { locatePhoto, openCase, rememberInventory, readSavedDocument, saveSession, textTurn } = await import(new URL('nimi.js', output));
+const { locatePhoto, ModelRequired, speak, openCase, rememberInventory, readSavedDocument, saveSession, textTurn } = await import(new URL('nimi.js', output));
 const { persistPlay } = await import(new URL('play-runtime.js', output));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const scopeFor = client => { const controller = new AbortController(); return { client, signal: controller.signal, viewKey: 'test', controller }; };
@@ -35,6 +36,53 @@ test('a missing story model keeps the photo off the upload path until the next a
   scope.client.aiConfig = readySlots;
   await assert.rejects(locatePhoto(scope, photo, scope.signal), /upload reached/);
   assert.equal(uploads, 1);
+});
+
+test('read-aloud uses the voice chosen in Center and pins its speech configuration', async () => {
+  const calls = [];
+  const scope = scopeFor({
+    aiConfig: {
+      get: async ({ slotId }) => {
+        assert.equal(slotId, 'voice');
+        return {
+          revision: '7',
+          config: { capabilities: [{ capabilityContract: 'audio.synthesize',
+            defaults: nimiRuntimeJsonToProtoStruct({ voiceId: 'second' }) }] },
+        };
+      },
+      listOptions: async query => {
+        assert.deepEqual(query, { kind: 'preset-voices', slotId: 'voice' });
+        return { kind: 'preset-voices', options: ['first', 'second'].map(voiceId => ({ voiceId, supportedLangs: [] })) };
+      },
+    },
+    ai: { scenarioJobs: { submit: async (spec, options) => {
+      calls.push([spec.voiceRef, options.selection]);
+      throw new Error('submission observed');
+    } } },
+  });
+  await assert.rejects(speak(scope, 'Hello', scope.signal));
+  assert.deepEqual(calls, [[{ type: 'preset', id: 'second' }, { slotId: 'voice', expectedRevision: '7' }]]);
+  scope.client.aiConfig.listOptions = async () => ({ kind: 'preset-voices', options: [{ voiceId: 'first', supportedLangs: [] }] });
+  await assert.rejects(speak(scope, 'Hello', scope.signal), error => error instanceof ModelRequired && error.slotId === 'voice');
+  assert.equal(calls.length, 1);
+});
+
+test('clearing main mid-round offers the same recovery before and during streaming', async () => {
+  const scope = scopeFor({ ai: { text: { streamTurn: async () => {
+    throw Object.assign(new Error('missing'), { reasonCode: 'ai-config-not-found' });
+  } } } });
+  const missingMain = error => error instanceof ModelRequired && error.slotId === 'main';
+  await assert.rejects(textTurn(scope, 'Question', scope.signal, 80), missingMain);
+  let cancelled = false;
+  scope.client.ai.text.streamTurn = async () => ({
+    async *[Symbol.asyncIterator]() { yield { type: 'failed', reasonCode: 'AI_CONFIG_INVALID' }; },
+    async cancel() { cancelled = true; },
+  });
+  await assert.rejects(textTurn(scope, 'Question', scope.signal, 80), missingMain);
+  assert.equal(cancelled, true);
+  const denied = Object.assign(new Error('denied'), { reasonCode: 'local-app-access-denied' });
+  scope.client.ai.text.streamTurn = async () => { throw denied; };
+  await assert.rejects(textTurn(scope, 'Question', scope.signal, 80), error => error === denied);
 });
 
 test('disconnect while reading an image prevents the later artifact upload', async () => {

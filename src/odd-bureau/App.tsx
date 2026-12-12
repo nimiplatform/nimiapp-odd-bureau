@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Button, IconButton, TextField } from '@nimiplatform/kit/ui';
 import { ArrowLeft, ArrowRight, AudioLines, Check, CheckCheck, ChevronRight, CircleHelp, Fingerprint, ImagePlus, Lightbulb, MessageCircle, MousePointer2, Search, Send, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { MOODS, canAccuse, hitProp, type Character, type MoodId, type Prop, type Session } from './game.js';
-import { errorMessage, interrogate, openCase, photoFromFile, restoreSession, samplePhoto, savePhoto, saveSession, speak, type Photo, type Stage } from './nimi.js';
+import { describeProblem } from './model-recovery.js';
+import { interrogate, openCase, photoFromFile, restoreSession, samplePhoto, savePhoto, saveSession, speak, type Photo, type Stage } from './nimi.js';
 import { useNimiShell } from '../shell/shell-context.js';
 import './odd-bureau.css';
 
@@ -28,7 +29,7 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
   const [streaming, setStreaming] = useState('');
   const [talking, setTalking] = useState(false);
   const [voiceState, setVoiceState] = useState<'idle' | 'loading' | 'playing'>('idle');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<ReturnType<typeof describeProblem>>('');
   const [storageNote, setStorageNote] = useState('');
   const [showHint, setShowHint] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -84,7 +85,7 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
         if (live && !(typeof err === 'object' && err !== null && 'reasonCode' in err && err.reasonCode === 'not-found')) setStorageNote(t("暂时无法读取上次的案卷；仍可开始新案件。"));
       }
       try { const sample = await samplePhoto(); if (live) replacePhoto(sample); else URL.revokeObjectURL(sample.url); }
-      catch (err) { if (live) setError(errorMessage(err)); }
+      catch (err) { if (live) setError(describeProblem(err)); }
       finally { if (live) setBooting(false); }
     })().finally(() => { if (live) { initialized.current = true; setBooting(false); } });
     return () => { live = false; };
@@ -101,7 +102,7 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
       const next = await photoFromFile(file, file.name.replace(/\.[^.]+$/, ''));
       if (controller.signal.aborted) { URL.revokeObjectURL(next.url); return; }
       replacePhoto(next); setSession(null); sessionRef.current = null; setStorageNote(''); setSelected(null); setAccusing(false); setConfirmAccusation(null);
-    } catch (err) { if (!controller.signal.aborted) setError(errorMessage(err)); }
+    } catch (err) { if (!controller.signal.aborted) setError(describeProblem(err)); }
     finally { if (photoRequest.current === controller) { photoRequest.current = null; if (!controller.signal.aborted) setBooting(false); } }
   }
   async function onFile(event: ChangeEvent<HTMLInputElement>) { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) await chooseFile(file); }
@@ -117,7 +118,7 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
       try { saved = await savePhoto(scope, created, photo); } catch { setStorageNote(t("照片暂未保存，本局仍可游玩。请保持窗口打开。")); }
       controller.signal.throwIfAborted();
       updateSession(saved);
-    } catch (err) { if (!controller.signal.aborted) setError(errorMessage(err)); }
+    } catch (err) { if (!controller.signal.aborted) setError(describeProblem(err)); }
     finally { if (operation.current === controller) { operation.current = null; setStage(null); } }
   }
 
@@ -146,7 +147,7 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
       const latest = sessionRef.current!;
       updateSession({ ...latest, messages: { ...latest.messages, [character.objectId]: [...(latest.messages[character.objectId] ?? []).slice(-22), { who: 'player', text: trimmed }, { who: 'object', text: answer }] } });
       setQuestion('');
-    } catch (err) { if (!controller.signal.aborted) setError(errorMessage(err)); }
+    } catch (err) { if (!controller.signal.aborted) setError(describeProblem(err)); }
     finally { if (operation.current === controller) { operation.current = null; setTalking(false); setStreaming(''); } }
   }
   async function readAloud(text: string) {
@@ -159,7 +160,7 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
       const player = new Audio(url); audio.current = player;
       player.onended = stopVoice; player.onerror = () => { stopVoice(); setError(t("声音没有播放成功，请再试一次。")); };
       await player.play(); if (!controller.signal.aborted) setVoiceState('playing');
-    } catch (err) { if (!controller.signal.aborted) { setError(errorMessage(err)); stopVoice(); } }
+    } catch (err) { if (!controller.signal.aborted) { setError(describeProblem(err)); stopVoice(); } }
   }
   function finishCase() {
     if (!session || !confirmAccusation || !canAccuse(session)) return;

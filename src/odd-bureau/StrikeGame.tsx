@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, TextareaField } from '@nimiplatform/kit/ui';
 import { ArrowRight, Check, Feather, Moon, Play, Square, Volume2, X } from 'lucide-react';
 import type { Prop } from './game.js';
+import { describeProblem } from './model-recovery.js';
 import { errorMessage, speak, type Photo } from './nimi.js';
 import { interpretProposal, writePerformance } from './play-runtime.js';
 import { actionText, commitPromises, findStrikeSolution, offerText, strikeReady, TASK_NAMES, TASKS, type PromiseAction, type StrikeRound } from './play-rules.js';
@@ -12,7 +13,7 @@ import { ObjectPortrait, PhotoStage } from './PhotoStage.js';
 // @nimi-authority: rule.odd-bureau.playground.promises
 export function StrikeGame({ photo, objects, round, onChange, onRestart, active = true }: { photo: Photo; objects: Prop[]; round: StrikeRound; onChange: (round: StrikeRound) => void; onRestart: () => void; active?: boolean }) {
   const scope = useBureauScope();
-  const [selected, setSelected] = useState(objects[0].id), [message, setMessage] = useState(''), [proposal, setProposal] = useState<{ reply: string; actions: PromiseAction[] } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(''), [voice, setVoice] = useState<'idle' | 'loading' | 'playing'>('idle');
+  const [selected, setSelected] = useState(objects[0].id), [message, setMessage] = useState(''), [proposal, setProposal] = useState<{ reply: string; actions: PromiseAction[] } | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState<ReturnType<typeof describeProblem>>(''), [voice, setVoice] = useState<'idle' | 'loading' | 'playing'>('idle');
   const request = useRef<AbortController | null>(null), voiceRequest = useRef<AbortController | null>(null), audio = useRef<HTMLAudioElement | null>(null);
   const proposalPanel = useRef<HTMLDivElement>(null);
   const { plan, state } = round;
@@ -38,14 +39,14 @@ export function StrikeGame({ photo, objects, round, onChange, onRestart, active 
     if (!scope || !message.trim() || busy) return;
     const controller = new AbortController(); request.current = controller; setBusy(true); setError(''); setProposal(null);
     try { const next = await interpretProposal(scope, plan, objects, state.promises, message.trim(), controller.signal); controller.signal.throwIfAborted(); setProposal(next); }
-    catch (e) { if (!controller.signal.aborted) setError(errorMessage(e)); }
+    catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
     finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }
   async function perform() {
     if (!scope || !ready || busy) return;
     const controller = new AbortController(); request.current = controller; setBusy(true); setError('');
     try { const parts = await writePerformance(scope, plan, objects, state.promises, controller.signal); controller.signal.throwIfAborted(); onChange({ ...round, state: { ...state, performance: parts, curtain: 0 } }); }
-    catch (e) { if (!controller.signal.aborted) setError(errorMessage(e)); }
+    catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
     finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }
   async function readPart() {
@@ -53,7 +54,7 @@ export function StrikeGame({ photo, objects, round, onChange, onRestart, active 
     if (voice !== 'idle') { stopVoice(); return; }
     const controller = new AbortController(); voiceRequest.current = controller; setVoice('loading'); setError('');
     try { const url = await speak(scope, performance[state.curtain], controller.signal); if (controller.signal.aborted) { URL.revokeObjectURL(url); return; } const player = new Audio(url); audio.current = player; player.onended = stopVoice; player.onerror = () => { setError(t("声音没能播放，请再试一次。")); stopVoice(); }; await player.play(); if (!controller.signal.aborted) setVoice('playing'); }
-    catch (e) { if (!controller.signal.aborted) { setError(errorMessage(e)); stopVoice(); } }
+    catch (e) { if (!controller.signal.aborted) { setError(describeProblem(e)); stopVoice(); } }
   }
   const badges = Object.fromEntries(objects.map(p => [p.id, current.rest === p.id ? t("获准休息") : [...TASKS.filter(t => current.tasks[t] === p.id).map(t => TASK_NAMES[t]), ...(current.credit === p.id ? [t("署名")] : [])].join(' · ') || (performance ? t("观众席") : t("等你来谈"))]));
   return <div className="play-layout strike-game"><div className="play-left"><PhotoStage photo={photo} objects={objects} selected={selected} badges={badges} resting={current.rest} active={performance && state.curtain < 3 ? current.tasks.reading : null} onSelect={id => { if (!busy) { stopVoice(); setSelected(id); } }} instruction={performance ? state.curtain === 3 ? t("故事会已谢幕，每一份承诺都算数") : t("故事会开场了") : t("点一位伙伴，听听它愿意做什么")}/>
