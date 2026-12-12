@@ -1,6 +1,6 @@
 # Odd Bureau User Guide
 
-Welcome to Odd Bureau! Turn everyday tabletop objects into lively, opinionated characters—wire your mug, clock, and hardcover book into a musical contraption, negotiate a tabletop strike into a three-act story show, or investigate an absurd photo mystery.
+Photograph a table or choose a sample photo. Connect the objects to make a musical chain, negotiate with them to stage a show, or question them about a mystery.
 
 ---
 
