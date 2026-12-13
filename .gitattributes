@@ -1,2 +1,5 @@
 # Preserve the reviewed source license bytes on every checkout platform.
 LICENSE -text
+NIMI_APP.md text eol=lf
+NIMI_APP.*.md text eol=lf
+RELEASE_NOTES.md text eol=lf

@@ -7,13 +7,15 @@ import { build } from 'vite';
 import { parse } from 'yaml';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
+const { version } = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+const releaseAssets = `_releases/${version}/assets/`;
 const manifestSource = parse(readFileSync(path.join(root, 'nimi.app.yaml'), 'utf8'));
 
 const EXPECTED_WEB_BUNDLE_MANIFEST = {
   format: 'nimi.web-bundle/v1',
   app_id: 'nimi.odd-bureau',
   slug: 'odd-bureau',
-  version: '0.1.2',
+  version,
   client_id: 'nimi.odd-bureau.web',
   origin: 'https://odd-bureau.nimi.xyz',
   redirect_uri: 'https://odd-bureau.nimi.xyz/',
@@ -57,7 +59,7 @@ const EXPECTED_WEB_BUNDLE_MANIFEST = {
     appId: 'nimi.odd-bureau',
     slug: 'odd-bureau',
     description: manifestSource.locales.en.summary,
-    iconUrl: '/_releases/0.1.2/app-icon.png',
+    iconUrl: `/_releases/${version}/app-icon.png`,
     introductionUrl: `https://nimi.ai/apps/${manifestSource.public_slug}`,
     displayName: 'Odd Bureau',
     clientId: 'nimi.odd-bureau.web',
@@ -129,10 +131,8 @@ test('web local-dev build starts from its remote session entry', async () => {
 });
 
 test('web hosted release build enforces published dependencies and projects odd-bureau bundle identity', async () => {
-
-
   const result = await withEnv(
-    { NIMI_DEV_REALM: undefined, NIMI_WEB_VERSION: '0.1.2', NIMI_WEB_ARCHIVE: undefined },
+    { NIMI_DEV_REALM: undefined, NIMI_WEB_VERSION: version, NIMI_WEB_ARCHIVE: undefined },
     () =>
       build({
         root,
@@ -156,11 +156,11 @@ test('web hosted release build enforces published dependencies and projects odd-
   const manifest = JSON.parse(manifestAsset.source);
   assert.deepEqual(manifest, EXPECTED_WEB_BUNDLE_MANIFEST);
   assert.ok(
-    output.some(item => item.fileName.startsWith('_releases/0.1.2/assets/') && item.fileName.endsWith('.js')),
-    'versioned JS asset missing under _releases/0.1.2/assets/',
+    output.some(item => item.fileName.startsWith(releaseAssets) && item.fileName.endsWith('.js')),
+    `versioned JS asset missing under ${releaseAssets}`,
   );
   assert.ok(
-    output.some(item => item.fileName.startsWith('_releases/0.1.2/assets/') && item.fileName.includes('breakfast-scene') && item.fileName.endsWith('.png')),
-    'versioned sample photo missing under _releases/0.1.2/assets/',
+    output.some(item => item.fileName.startsWith(releaseAssets) && item.fileName.includes('breakfast-scene') && item.fileName.endsWith('.png')),
+    `versioned sample photo missing under ${releaseAssets}`,
   );
 });
