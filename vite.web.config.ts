@@ -3,9 +3,12 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { nimiAppVitePlugin } from '@nimiplatform/app-tools/vite';
 
+const localWeb = process.env.NIMI_WEB_LOCAL_DEV === '1';
+
 export default defineConfig(({ mode }) => ({
   cacheDir: '.vite',
   optimizeDeps: { entries: ['index.html'] },
+  envDir: localWeb ? false : undefined,
   plugins: [
     {
       name: 'odd-bureau-web-entry',
@@ -16,7 +19,7 @@ export default defineConfig(({ mode }) => ({
     },
     nimiAppVitePlugin({
       root: import.meta.dirname,
-      env: { ...loadEnv(mode, import.meta.dirname, ''), ...process.env },
+      env: localWeb ? process.env : { ...loadEnv(mode, import.meta.dirname, ''), ...process.env },
       release: mode === 'web-release',
       credentialMode: 'same-origin-cookie',
     }),
