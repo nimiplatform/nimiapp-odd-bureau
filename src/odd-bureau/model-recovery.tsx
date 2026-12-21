@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getNimiShell, type NimiShellEvents } from '@nimiplatform/app-shell';
+import { getNimiShell, isNimiSlotReady, type NimiShellEvents } from '@nimiplatform/app-shell';
 import { Button } from '@nimiplatform/kit/ui';
 import { t } from './i18n.js';
 import { ModelRequired, errorMessage } from './nimi.js';
@@ -13,7 +13,7 @@ function ModelRecovery({ problem }: { problem: ModelRequired }) {
     setUpdated(false);
     const changed = ({ detail }: NimiShellEvents['nimi:slot-change']) => {
       if (detail.slotId === slotId) {
-        setUpdated(['local-configured', 'cloud-configured', 'external-configured'].includes(detail.slot.posture));
+        setUpdated(isNimiSlotReady(detail.slot));
       }
     };
     shell.addEventListener('nimi:slot-change', changed);

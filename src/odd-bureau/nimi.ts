@@ -3,7 +3,7 @@ import { t, language, supportsLanguage } from './i18n.js';
 import type { NimiAppScope } from '@nimiplatform/app-shell';
 import { runtimeAIConfigStructToJson } from '@nimiplatform/sdk/ai';
 import { readNimiAppAssetBlob } from '@nimiplatform/kit/core/app-asset-media';
-import { createNimiLocalAppRuntimeScenarioJobClient, type NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app';
+import { createNimiLocalAppRuntimeScenarioJobClient, isNimiStorageNotFoundError, type NimiLocalAppTextTurnInput } from '@nimiplatform/sdk/app';
 import { runNimiRuntimeScenarioJob } from '@nimiplatform/sdk/runtime';
 import { ExecutionMode, RoutePolicyConstraint, ScenarioType, VisionLocateGeometry } from '@nimiplatform/sdk/runtime/generated';
 import { runRuntimeSpeechSynthesize } from '@nimiplatform/kit/features/generation/runtime';
@@ -227,26 +227,29 @@ export async function speak(scope: NimiAppScope, text: string, signal: AbortSign
 }
 
 // App-owned game progress is stored through Nimi's admitted App storage, not browser storage.
-export async function savePhoto(scope: NimiAppScope, session: Session, photo: Photo): Promise<Session> {
-  scope.signal.throwIfAborted();
+export async function savePhoto(scope: NimiAppScope, session: Session, photo: Photo, signal?: AbortSignal): Promise<Session> {
+  const guard = signal ? AbortSignal.any([scope.signal, signal]) : scope.signal;
+  guard.throwIfAborted();
   const photoPath = `cases/${session.id}.jpg`;
   await scope.client.storage.assets.write({ relativePath: photoPath, body: photo.blob, mediaType: 'image/jpeg' });
-  scope.signal.throwIfAborted();
+  guard.throwIfAborted();
   return { ...session, photoPath };
 }
-export async function saveSession(scope: NimiAppScope, session: Session): Promise<void> {
-  scope.signal.throwIfAborted();
+export async function saveSession(scope: NimiAppScope, session: Session, signal?: AbortSignal): Promise<void> {
+  const guard = signal ? AbortSignal.any([scope.signal, signal]) : scope.signal;
+  guard.throwIfAborted();
   await scope.client.storage.writeJson('current-case.json', JSON.parse(JSON.stringify(session)) as JsonValue);
-  scope.signal.throwIfAborted();
+  guard.throwIfAborted();
 }
-export async function restoreSession(scope: NimiAppScope): Promise<{ session: Session; photo: Photo } | null> {
-  const document = await readSavedDocument(scope, 'current-case.json');
+export async function restoreSession(scope: NimiAppScope, signal?: AbortSignal): Promise<{ session: Session; photo: Photo } | null> {
+  const guard = signal ? AbortSignal.any([scope.signal, signal]) : scope.signal;
+  const document = await readSavedDocument(scope, 'current-case.json', guard);
   if (document.value === null) return null;
   const session = parseSession(document.value);
   if (session.language !== language) return null;
-  const blob = await readNimiAppAssetBlob(scope.client.storage.assets, session.photoPath, scope.signal);
+  const blob = await readNimiAppAssetBlob(scope.client.storage.assets, session.photoPath, guard);
   const photo = { ...await photoFromFile(blob, session.photoName), source: session.photoSource };
-  if (scope.signal.aborted) { URL.revokeObjectURL(photo.url); scope.signal.throwIfAborted(); }
+  if (guard.aborted) { URL.revokeObjectURL(photo.url); guard.throwIfAborted(); }
   inventories.set(photo.blob, session.props);
   return { session, photo };
 }
@@ -261,16 +264,16 @@ export function errorMessage(error: unknown): string {
 }
 
 /** Both carriers return their owning storage error; a missing save is an empty library. */
-export async function readSavedDocument(scope: NimiAppScope, path: string) {
-  scope.signal.throwIfAborted();
+export async function readSavedDocument(scope: NimiAppScope, path: string, signal?: AbortSignal) {
+  const guard = signal ? AbortSignal.any([scope.signal, signal]) : scope.signal;
+  guard.throwIfAborted();
   try {
     const document = await scope.client.storage.readJson(path);
-    scope.signal.throwIfAborted();
+    guard.throwIfAborted();
     return document;
   } catch (error) {
-    scope.signal.throwIfAborted();
-    const reason = error && typeof error === 'object' && 'reasonCode' in error ? String(error.reasonCode) : '';
-    if (reason === 'not-found' || reason === 'APP_STORAGE_ENTRY_NOT_FOUND') return { value: null };
+    guard.throwIfAborted();
+    if (isNimiStorageNotFoundError(error)) return { value: null };
     throw error;
   }
 }

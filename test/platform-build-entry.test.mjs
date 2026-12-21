@@ -58,10 +58,20 @@ const EXPECTED_WEB_BUNDLE_MANIFEST = {
   shell_bootstrap: {
     appId: 'nimi.odd-bureau',
     slug: 'odd-bureau',
+    displayName: 'Odd Bureau',
+    tagline: manifestSource.metadata.storefront.locales.en.tagline,
     description: manifestSource.locales.en.summary,
+    highlights: manifestSource.metadata.storefront.locales.en.highlights.map(({ title, description }) => ({ title, description })),
+    locales: {
+      zh: {
+        displayName: manifestSource.locales.zh.display_name,
+        tagline: manifestSource.metadata.storefront.locales.zh.tagline,
+        description: manifestSource.locales.zh.summary,
+        highlights: manifestSource.metadata.storefront.locales.zh.highlights.map(({ title, description }) => ({ title, description })),
+      },
+    },
     iconUrl: `/_releases/${version}/app-icon.png`,
     introductionUrl: `https://nimi.ai/apps/${manifestSource.public_slug}`,
-    displayName: 'Odd Bureau',
     clientId: 'nimi.odd-bureau.web',
     officialWebBaseUrl: 'https://nimi.ai',
     realmEnvironmentId: 'production',

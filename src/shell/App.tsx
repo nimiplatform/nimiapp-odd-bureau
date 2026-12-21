@@ -4,15 +4,23 @@ import appPackage from '../../package.json';
 import { displayName, language } from '../odd-bureau/i18n.js';
 import { AppNavigationProvider, useAppNavigation } from './routes/app-navigation.js';
 import { AuthenticatedShell } from './authenticated-shell.js';
-import { NimiShellProvider } from './shell-context.js';
+import { NimiShellProvider, useNimiShell } from './shell-context.js';
 
 export function App() {
   return (
     <NimiShellProvider>
-      <AppNavigationProvider>
-        <AppFrame />
-      </AppNavigationProvider>
+      <DesktopWorkspace />
     </NimiShellProvider>
+  );
+}
+
+function DesktopWorkspace() {
+  const { viewKey } = useNimiShell();
+  const workspaceKey = viewKey ?? 'guest';
+  return (
+    <AppNavigationProvider key={workspaceKey}>
+      <AppFrame />
+    </AppNavigationProvider>
   );
 }
 

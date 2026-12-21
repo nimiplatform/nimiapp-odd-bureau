@@ -1,11 +1,13 @@
 import { t, language } from './i18n.js';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Button, IconButton, TextField } from '@nimiplatform/kit/ui';
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app';
 import { ArrowLeft, ArrowRight, AudioLines, Check, CheckCheck, ChevronRight, CircleHelp, Fingerprint, ImagePlus, Lightbulb, MessageCircle, MousePointer2, Search, Send, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { MOODS, canAccuse, hitProp, type Character, type MoodId, type Prop, type Session } from './game.js';
 import { describeProblem } from './model-recovery.js';
 import { interrogate, openCase, photoFromFile, restoreSession, samplePhoto, savePhoto, saveSession, speak, type Photo, type Stage } from './nimi.js';
 import { useNimiShell } from '../shell/shell-context.js';
+import { WorkspaceWriteQueue } from './workspace-write-queue.js';
 import './odd-bureau.css';
 
 function PropPortrait({ prop, photo, className = '' }: { prop: Prop; photo: Photo; className?: string }) {
@@ -17,7 +19,7 @@ function PropPortrait({ prop, photo, className = '' }: { prop: Prop; photo: Phot
 }
 
 export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: () => void; active?: boolean; onBusyChange?: (busy: boolean) => void } = {}) {
-  const { scope } = useNimiShell();
+  const { scope, viewKey } = useNimiShell();
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [mood, setMood] = useState<MoodId>('missing');
@@ -37,89 +39,207 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
   const [confirmAccusation, setConfirmAccusation] = useState<string | null>(null);
   const [miss, setMiss] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [booting, setBooting] = useState(true);
+  const [booting, setBooting] = useState(() => viewKey !== null);
   const input = useRef<HTMLInputElement>(null);
   const operation = useRef<AbortController | null>(null);
   const voiceOperation = useRef<AbortController | null>(null);
   const photoRequest = useRef<AbortController | null>(null);
+  const restoreOperation = useRef<AbortController | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const photoRef = useRef<Photo | null>(null);
   const sessionRef = useRef<Session | null>(null);
-  const saveQueue = useRef(Promise.resolve());
+  const saveQueueRef = useRef<WorkspaceWriteQueue | null>(null);
+  if (!saveQueueRef.current) saveQueueRef.current = new WorkspaceWriteQueue(viewKey);
+  const activeViewKeyRef = useRef<string | null>(viewKey);
+  const restoredViewKeyRef = useRef<string | null>(null);
   const chatBottom = useRef<HTMLDivElement>(null);
-  const initialized = useRef(false);
   const busy = booting || !!stage || talking;
   useEffect(() => { onBusyChange?.(active && busy); return () => onBusyChange?.(false); }, [active, busy, onBusyChange]);
   useEffect(() => { if (!active) stopVoice(); }, [active]);
 
+  function clearPhoto() {
+    if (photoRef.current) {
+      URL.revokeObjectURL(photoRef.current.url);
+      photoRef.current = null;
+    }
+    setPhoto(null);
+  }
   function replacePhoto(next: Photo) {
     const previous = photoRef.current;
     photoRef.current = next; setPhoto(next);
     if (previous) URL.revokeObjectURL(previous.url);
   }
-  function persist(next: Session) {
-    if (!next.photoPath) return;
-    if (!scope) { setStorageNote(t("本局暂未保存。请保持窗口打开，稍后可重试保存。")); return; }
-    saveQueue.current = saveQueue.current.then(() => saveSession(scope, next)).then(() => setStorageNote('')).catch(() => setStorageNote(t("本局暂未保存。请保持窗口打开，稍后可重试保存。")));
-  }
-  function updateSession(next: Session) { sessionRef.current = next; setSession(next); persist(next); }
   function stopVoice() {
     voiceOperation.current?.abort(); voiceOperation.current = null;
     if (audio.current) { const source = audio.current.src; audio.current.pause(); audio.current = null; URL.revokeObjectURL(source); }
     setVoiceState('idle');
   }
+  function resetWorkspace(nextViewKey: string | null) {
+    saveQueueRef.current!.reset(nextViewKey);
+    restoreOperation.current?.abort();
+    restoreOperation.current = null;
+    operation.current?.abort();
+    operation.current = null;
+    photoRequest.current?.abort();
+    photoRequest.current = null;
+    stopVoice();
+    activeViewKeyRef.current = nextViewKey;
+    restoredViewKeyRef.current = null;
+    clearPhoto();
+    sessionRef.current = null;
+    setSession(null);
+    setStage(null);
+    setFoundProps([]);
+    setSelected(null);
+    setPanel('witness');
+    setQuestion('');
+    setStreaming('');
+    setTalking(false);
+    setError('');
+    setStorageNote('');
+    setShowHint(false);
+    setAccusing(false);
+    setConfirmAccusation(null);
+    setMiss(false);
+    setDragging(false);
+    setBooting(nextViewKey !== null);
+  }
+  function persist(next: Session) {
+    if (!next.photoPath) return;
+    void saveQueueRef.current!.enqueue(scope, viewKey, {
+      run: ({ scope: activeScope, signal }) => saveSession(activeScope, next, signal),
+      onSuccess: () => {
+        if (sessionRef.current?.id === next.id) setStorageNote('');
+      },
+      onFailure: () => {
+        if (sessionRef.current?.id === next.id) setStorageNote(t("本局暂未保存。请保持窗口打开，稍后可重试保存。"));
+      },
+    });
+  }
+  function updateSession(next: Session) { sessionRef.current = next; setSession(next); persist(next); }
 
   useEffect(() => {
-    if (!scope) return;
-    if (initialized.current) return;
-    let live = true;
+    saveQueueRef.current!.ensureActive();
+    return () => {
+      saveQueueRef.current!.dispose();
+      restoreOperation.current?.abort();
+      restoreOperation.current = null;
+      operation.current?.abort();
+      operation.current = null;
+      photoRequest.current?.abort();
+      photoRequest.current = null;
+      voiceOperation.current?.abort();
+      voiceOperation.current = null;
+      if (audio.current) {
+        audio.current.pause();
+        URL.revokeObjectURL(audio.current.src);
+        audio.current = null;
+      }
+      if (photoRef.current) {
+        URL.revokeObjectURL(photoRef.current.url);
+        photoRef.current = null;
+      }
+      activeViewKeyRef.current = null;
+      restoredViewKeyRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeViewKeyRef.current === viewKey) return;
+    resetWorkspace(viewKey);
+  }, [viewKey]);
+
+  useEffect(() => {
+    if (!viewKey || !scope) return;
+    if (restoredViewKeyRef.current === viewKey) return;
+    if (activeViewKeyRef.current !== viewKey) resetWorkspace(viewKey);
+    const queue = saveQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
+    const controller = new AbortController();
+    restoreOperation.current?.abort();
+    restoreOperation.current = controller;
+    const signal = AbortSignal.any([scope.signal, queue.signal, controller.signal]);
+    const stillValid = () => !signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey);
+
+    setBooting(true);
     void (async () => {
       try {
-        const saved = await restoreSession(scope);
-        if (!live) { if (saved) URL.revokeObjectURL(saved.photo.url); return; }
+        const saved = await restoreSession(scope, signal);
+        if (!stillValid()) { if (saved) URL.revokeObjectURL(saved.photo.url); return; }
         if (saved) {
-          replacePhoto(saved.photo); sessionRef.current = saved.session; setSession(saved.session); setMood(saved.session.mood);
-          setSelected(saved.session.discovered[0] ?? null); return;
+          replacePhoto(saved.photo);
+          sessionRef.current = saved.session;
+          setSession(saved.session);
+          setMood(saved.session.mood);
+          setSelected(saved.session.discovered[0] ?? null);
+          restoredViewKeyRef.current = capturedViewKey;
+          return;
         }
       } catch (err) {
-        if (live && !(typeof err === 'object' && err !== null && 'reasonCode' in err && err.reasonCode === 'not-found')) setStorageNote(t("暂时无法读取上次的案卷；仍可开始新案件。"));
+        if (signal.aborted || !stillValid()) return;
+        if (!isNimiStorageNotFoundError(err)) setStorageNote(t("暂时无法读取上次的案卷；仍可开始新案件。"));
       }
-      try { const sample = await samplePhoto(); if (live) replacePhoto(sample); else URL.revokeObjectURL(sample.url); }
-      catch (err) { if (live) setError(describeProblem(err)); }
-      finally { if (live) setBooting(false); }
-    })().finally(() => { if (live) { initialized.current = true; setBooting(false); } });
-    return () => { live = false; };
-  }, [scope]);
+      try {
+        const sample = await samplePhoto();
+        if (!stillValid()) { URL.revokeObjectURL(sample.url); return; }
+        replacePhoto(sample);
+        restoredViewKeyRef.current = capturedViewKey;
+      } catch (err) {
+        if (stillValid()) {
+          setError(describeProblem(err));
+          restoredViewKeyRef.current = capturedViewKey;
+        }
+      }
+    })().finally(() => {
+      if (restoreOperation.current === controller) restoreOperation.current = null;
+      if (stillValid()) setBooting(false);
+    });
+    return () => { controller.abort(); };
+  }, [viewKey, scope]);
+
   useEffect(() => () => { operation.current?.abort(); stopVoice(); }, [scope]);
-  useEffect(() => () => { photoRequest.current?.abort(); voiceOperation.current?.abort(); if (audio.current) { audio.current.pause(); URL.revokeObjectURL(audio.current.src); } if (photoRef.current) URL.revokeObjectURL(photoRef.current.url); }, []);
   useEffect(() => { chatBottom.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [streaming, session?.messages, selected]);
 
   async function chooseFile(file: File) {
-    if (busy || photoRequest.current || operation.current) return;
+    if (!viewKey || busy || photoRequest.current || operation.current) return;
+    const queue = saveQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
     const controller = new AbortController(); photoRequest.current = controller;
     stopVoice(); setBooting(true); setError('');
     try {
       const next = await photoFromFile(file, file.name.replace(/\.[^.]+$/, ''));
-      if (controller.signal.aborted) { URL.revokeObjectURL(next.url); return; }
+      if (controller.signal.aborted || !queue.isOwned(capturedEpoch, capturedViewKey)) { URL.revokeObjectURL(next.url); return; }
       replacePhoto(next); setSession(null); sessionRef.current = null; setStorageNote(''); setSelected(null); setAccusing(false); setConfirmAccusation(null);
-    } catch (err) { if (!controller.signal.aborted) setError(describeProblem(err)); }
-    finally { if (photoRequest.current === controller) { photoRequest.current = null; if (!controller.signal.aborted) setBooting(false); } }
+    } catch (err) { if (!controller.signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setError(describeProblem(err)); }
+    finally { if (photoRequest.current === controller) { photoRequest.current = null; if (!controller.signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setBooting(false); } }
   }
   async function onFile(event: ChangeEvent<HTMLInputElement>) { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ''; if (file) await chooseFile(file); }
 
   async function startCase() {
-    if (!scope || !photo || busy || photoRequest.current || operation.current) return;
+    if (!scope || !viewKey || !photo || busy || photoRequest.current || operation.current) return;
+    const queue = saveQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
     stopVoice(); setError(''); setStorageNote(''); setAccusing(false); setConfirmAccusation(null); setShowHint(false); setSelected(null); setPanel('witness'); setFoundProps([]);
     const controller = new AbortController(); operation.current = controller;
+    const signal = AbortSignal.any([controller.signal, queue.signal, scope.signal]);
     try {
-      const created = await openCase(scope, photo, mood, controller.signal, setStage, setFoundProps);
-      controller.signal.throwIfAborted();
+      const created = await openCase(scope, photo, mood, signal, setStage, setFoundProps);
+      signal.throwIfAborted();
+      if (!queue.isOwned(capturedEpoch, capturedViewKey)) return;
       let saved = created;
-      try { saved = await savePhoto(scope, created, photo); } catch { setStorageNote(t("照片暂未保存，本局仍可游玩。请保持窗口打开。")); }
-      controller.signal.throwIfAborted();
+      try { saved = await savePhoto(scope, created, photo, signal); } catch {
+        if (!signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) {
+          setStorageNote(t("照片暂未保存，本局仍可游玩。请保持窗口打开。"));
+        }
+      }
+      signal.throwIfAborted();
+      if (!queue.isOwned(capturedEpoch, capturedViewKey)) return;
       updateSession(saved);
-    } catch (err) { if (!controller.signal.aborted) setError(describeProblem(err)); }
-    finally { if (operation.current === controller) { operation.current = null; setStage(null); } }
+    } catch (err) { if (!signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setError(describeProblem(err)); }
+    finally { if (operation.current === controller) { operation.current = null; if (queue.isOwned(capturedEpoch, capturedViewKey)) setStage(null); } }
   }
 
   function discover(prop: Prop) {
@@ -138,29 +258,39 @@ export function OddBureau({ onExit, active = true, onBusyChange }: { onExit?: ()
     const current = sessionRef.current;
     const character = current?.mystery.characters.find(c => c.objectId === selected);
     const trimmed = text.trim();
-    if (!scope || !current || !character || !trimmed || busy || current.accusation) return;
+    if (!scope || !viewKey || !current || !character || !trimmed || busy || current.accusation) return;
+    const queue = saveQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
     stopVoice(); setTalking(true); setError(''); setStreaming('');
     const controller = new AbortController(); operation.current = controller;
+    const signal = AbortSignal.any([controller.signal, queue.signal, scope.signal]);
     try {
-      const answer = await interrogate(scope, current, character, trimmed, controller.signal, setStreaming);
-      controller.signal.throwIfAborted();
-      const latest = sessionRef.current!;
+      const answer = await interrogate(scope, current, character, trimmed, signal, setStreaming);
+      signal.throwIfAborted();
+      if (!queue.isOwned(capturedEpoch, capturedViewKey)) return;
+      const latest = sessionRef.current;
+      if (!latest || latest.id !== current.id) return;
       updateSession({ ...latest, messages: { ...latest.messages, [character.objectId]: [...(latest.messages[character.objectId] ?? []).slice(-22), { who: 'player', text: trimmed }, { who: 'object', text: answer }] } });
       setQuestion('');
-    } catch (err) { if (!controller.signal.aborted) setError(describeProblem(err)); }
-    finally { if (operation.current === controller) { operation.current = null; setTalking(false); setStreaming(''); } }
+    } catch (err) { if (!signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setError(describeProblem(err)); }
+    finally { if (operation.current === controller) { operation.current = null; if (queue.isOwned(capturedEpoch, capturedViewKey)) { setTalking(false); setStreaming(''); } } }
   }
   async function readAloud(text: string) {
-    if (!scope) return;
+    if (!scope || !viewKey) return;
     if (voiceState !== 'idle') { stopVoice(); return; }
+    const queue = saveQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
     setError(''); setVoiceState('loading'); const controller = new AbortController(); voiceOperation.current = controller;
+    const signal = AbortSignal.any([controller.signal, queue.signal, scope.signal]);
     try {
-      const url = await speak(scope, text, controller.signal);
-      if (controller.signal.aborted) { URL.revokeObjectURL(url); return; }
+      const url = await speak(scope, text, signal);
+      if (signal.aborted || !queue.isOwned(capturedEpoch, capturedViewKey)) { URL.revokeObjectURL(url); return; }
       const player = new Audio(url); audio.current = player;
       player.onended = stopVoice; player.onerror = () => { stopVoice(); setError(t("声音没有播放成功，请再试一次。")); };
-      await player.play(); if (!controller.signal.aborted) setVoiceState('playing');
-    } catch (err) { if (!controller.signal.aborted) { setError(describeProblem(err)); stopVoice(); } }
+      await player.play(); if (!signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setVoiceState('playing');
+    } catch (err) { if (!signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) { setError(describeProblem(err)); stopVoice(); } }
   }
   function finishCase() {
     if (!session || !confirmAccusation || !canAccuse(session)) return;

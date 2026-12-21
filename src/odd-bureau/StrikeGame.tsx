@@ -26,7 +26,10 @@ export function StrikeGame({ photo, objects, round, onChange, onRestart, active 
   const proposalEndsRound = preview ? !findStrikeSolution(plan, preview.promises) : false;
   function stopVoice() { voiceRequest.current?.abort(); voiceRequest.current = null; if (audio.current) { const url = audio.current.src; audio.current.pause(); audio.current = null; URL.revokeObjectURL(url); } setVoice('idle'); }
   useEffect(() => () => { request.current?.abort(); voiceRequest.current?.abort(); if (audio.current) { audio.current.pause(); URL.revokeObjectURL(audio.current.src); } }, []);
-  useEffect(() => { if (!active || !scope) { request.current?.abort(); stopVoice(); } }, [active, scope]);
+  useEffect(() => {
+    if (!active || !scope) { request.current?.abort(); stopVoice(); }
+    return () => { request.current?.abort(); stopVoice(); };
+  }, [active, scope]);
   useEffect(() => { if (proposal) proposalPanel.current?.scrollIntoView({ block: 'nearest' }); }, [proposal]);
   function propose(action: PromiseAction) { setError(''); setProposal({ reply: t("先看看这份安排的影响，确认后才算承诺。"), actions: [action] }); }
   function confirm() {
@@ -37,24 +40,24 @@ export function StrikeGame({ photo, objects, round, onChange, onRestart, active 
   }
   async function ask() {
     if (!scope || !message.trim() || busy) return;
-    const controller = new AbortController(); request.current = controller; setBusy(true); setError(''); setProposal(null);
-    try { const next = await interpretProposal(scope, plan, objects, state.promises, message.trim(), controller.signal); controller.signal.throwIfAborted(); setProposal(next); }
-    catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
+    const controller = new AbortController(); request.current = controller; const signal = AbortSignal.any([controller.signal, scope.signal]); setBusy(true); setError(''); setProposal(null);
+    try { const next = await interpretProposal(scope, plan, objects, state.promises, message.trim(), signal); signal.throwIfAborted(); setProposal(next); }
+    catch (e) { if (!signal.aborted) setError(describeProblem(e)); }
     finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }
   async function perform() {
     if (!scope || !ready || busy) return;
-    const controller = new AbortController(); request.current = controller; setBusy(true); setError('');
-    try { const parts = await writePerformance(scope, plan, objects, state.promises, controller.signal); controller.signal.throwIfAborted(); onChange({ ...round, state: { ...state, performance: parts, curtain: 0 } }); }
-    catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
+    const controller = new AbortController(); request.current = controller; const signal = AbortSignal.any([controller.signal, scope.signal]); setBusy(true); setError('');
+    try { const parts = await writePerformance(scope, plan, objects, state.promises, signal); signal.throwIfAborted(); onChange({ ...round, state: { ...state, performance: parts, curtain: 0 } }); }
+    catch (e) { if (!signal.aborted) setError(describeProblem(e)); }
     finally { if (request.current === controller) { request.current = null; setBusy(false); } }
   }
   async function readPart() {
     if (!scope || !performance || state.curtain >= 3) return;
     if (voice !== 'idle') { stopVoice(); return; }
-    const controller = new AbortController(); voiceRequest.current = controller; setVoice('loading'); setError('');
-    try { const url = await speak(scope, performance[state.curtain], controller.signal); if (controller.signal.aborted) { URL.revokeObjectURL(url); return; } const player = new Audio(url); audio.current = player; player.onended = stopVoice; player.onerror = () => { setError(t("声音没能播放，请再试一次。")); stopVoice(); }; await player.play(); if (!controller.signal.aborted) setVoice('playing'); }
-    catch (e) { if (!controller.signal.aborted) { setError(describeProblem(e)); stopVoice(); } }
+    const controller = new AbortController(); voiceRequest.current = controller; const signal = AbortSignal.any([controller.signal, scope.signal]); setVoice('loading'); setError('');
+    try { const url = await speak(scope, performance[state.curtain], signal); if (signal.aborted) { URL.revokeObjectURL(url); return; } const player = new Audio(url); audio.current = player; player.onended = stopVoice; player.onerror = () => { setError(t("声音没能播放，请再试一次。")); stopVoice(); }; await player.play(); if (!signal.aborted) setVoice('playing'); }
+    catch (e) { if (!signal.aborted) { setError(describeProblem(e)); stopVoice(); } }
   }
   const badges = Object.fromEntries(objects.map(p => [p.id, current.rest === p.id ? t("获准休息") : [...TASKS.filter(t => current.tasks[t] === p.id).map(t => TASK_NAMES[t]), ...(current.credit === p.id ? [t("署名")] : [])].join(' · ') || (performance ? t("观众席") : t("等你来谈"))]));
   return <div className="play-layout strike-game"><div className="play-left"><PhotoStage photo={photo} objects={objects} selected={selected} badges={badges} resting={current.rest} active={performance && state.curtain < 3 ? current.tasks.reading : null} onSelect={id => { if (!busy) { stopVoice(); setSelected(id); } }} instruction={performance ? state.curtain === 3 ? t("故事会已谢幕，每一份承诺都算数") : t("故事会开场了") : t("点一位伙伴，听听它愿意做什么")}/>

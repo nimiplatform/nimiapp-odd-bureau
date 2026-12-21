@@ -1,6 +1,7 @@
 import { t, language } from './i18n.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNimiNavigationSnapshot } from '@nimiplatform/kit/ui/app-chrome';
+import { isNimiStorageNotFoundError } from '@nimiplatform/sdk/app';
 import { useAppNavigation } from '../shell/routes/app-navigation.js';
 import type { OddBureauDestination } from './navigation.js';
 import { Button, IconButton } from '@nimiplatform/kit/ui';
@@ -15,10 +16,11 @@ import { StrikeGame } from './StrikeGame.js';
 import { PhotoStage } from './PhotoStage.js';
 import { persistPlay, preparePlay, restorePlay } from './play-runtime.js';
 import type { PlayRound, PlaySave } from './play-rules.js';
+import { WorkspaceWriteQueue } from './workspace-write-queue.js';
 import './playground.css';
 
 export function Playground() {
-  const { scope } = useNimiShell();
+  const { scope, viewKey } = useNimiShell();
   const { navigation, setLeaveGuard } = useAppNavigation();
   const route = useNimiNavigationSnapshot<OddBureauDestination>().current.destination.id;
   const [visitedMystery, setVisitedMystery] = useState(false);
@@ -26,12 +28,51 @@ export function Playground() {
   const setMysteryBusy = useCallback((value: boolean) => { mysteryBusy.current = value; }, []);
   const [kind, setKind] = useState<PlayRound['kind']>('machine');
   const [photo, setPhoto] = useState<Photo | null>(null), [save, setSave] = useState<PlaySave | null>(null);
-  const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false), [status, setStatus] = useState(''), [found, setFound] = useState<Prop[]>([]);
+  const [loading, setLoading] = useState(() => viewKey !== null), [busy, setBusy] = useState(false), [status, setStatus] = useState(''), [found, setFound] = useState<Prop[]>([]);
   const [error, setError] = useState<ReturnType<typeof describeProblem>>(''), [saveNote, setSaveNote] = useState(''), [dragging, setDragging] = useState(false);
-  const file = useRef<HTMLInputElement>(null), photoRef = useRef<Photo | null>(null), saveRef = useRef<PlaySave | null>(null), operation = useRef<AbortController | null>(null), photoRequest = useRef<AbortController | null>(null), writeQueue = useRef(Promise.resolve());
-  const initialized = useRef(false);
+  const file = useRef<HTMLInputElement>(null), photoRef = useRef<Photo | null>(null), saveRef = useRef<PlaySave | null>(null), operation = useRef<AbortController | null>(null), photoRequest = useRef<AbortController | null>(null), restoreOperation = useRef<AbortController | null>(null);
+  const writeQueueRef = useRef<WorkspaceWriteQueue | null>(null);
+  if (!writeQueueRef.current) writeQueueRef.current = new WorkspaceWriteQueue(viewKey);
+  const activeViewKeyRef = useRef<string | null>(viewKey);
+  const restoredViewKeyRef = useRef<string | null>(null);
   const unavailable = loading || busy;
-  function replacePhoto(next: Photo) { if (photoRef.current) URL.revokeObjectURL(photoRef.current.url); photoRef.current = next; setPhoto(next); }
+
+  function clearPhoto() {
+    if (photoRef.current) {
+      URL.revokeObjectURL(photoRef.current.url);
+      photoRef.current = null;
+    }
+    setPhoto(null);
+  }
+  function replacePhoto(next: Photo) {
+    if (photoRef.current) URL.revokeObjectURL(photoRef.current.url);
+    photoRef.current = next;
+    setPhoto(next);
+  }
+  function resetWorkspace(nextViewKey: string | null) {
+    writeQueueRef.current!.reset(nextViewKey);
+    restoreOperation.current?.abort();
+    restoreOperation.current = null;
+    operation.current?.abort();
+    operation.current = null;
+    photoRequest.current?.abort();
+    photoRequest.current = null;
+    activeViewKeyRef.current = nextViewKey;
+    restoredViewKeyRef.current = null;
+    clearPhoto();
+    saveRef.current = null;
+    setSave(null);
+    setVisitedMystery(false);
+    setBusy(false);
+    setStatus('');
+    setFound([]);
+    setError('');
+    setSaveNote('');
+    setDragging(false);
+    setLoading(nextViewKey !== null);
+    navigation.reset({ id: 'home' });
+  }
+
   useEffect(() => {
     if (route === 'mystery') setVisitedMystery(true);
   }, [route]);
@@ -40,61 +81,135 @@ export function Playground() {
     if (to.id === 'round' && (!photoRef.current || saveRef.current?.id !== to.roundId)) return 'cancel';
     return 'allow';
   }), [loading, setLeaveGuard]);
+
   function persist(next: PlaySave, image = photoRef.current) {
     if (!image) return;
-    if (!scope) { setSaveNote(t("这局暂未保存，请保持窗口打开。")); return; }
-    writeQueue.current = writeQueue.current.then(async () => {
-      const stored = await persistPlay(scope, next, image);
-      if (saveRef.current?.id === next.id) {
-        const current = { ...saveRef.current, photoPath: stored.photoPath };
-        saveRef.current = current; setSave(current); setSaveNote('');
-      }
-    }).catch(() => { if (saveRef.current?.id === next.id) setSaveNote(t("这局暂未保存，请保持窗口打开。")); });
+    void writeQueueRef.current!.enqueue(scope, viewKey, {
+      run: ({ scope: activeScope, signal }) => persistPlay(activeScope, next, image, signal),
+      onSuccess: stored => {
+        if (saveRef.current?.id === next.id) {
+          const current = { ...saveRef.current, photoPath: stored.photoPath };
+          saveRef.current = current;
+          setSave(current);
+          setSaveNote('');
+        }
+      },
+      onFailure: () => {
+        if (saveRef.current?.id === next.id) setSaveNote(t("这局暂未保存，请保持窗口打开。"));
+      },
+    });
   }
   function change(round: PlayRound) {
     const current = saveRef.current;
     if (!current || current.round.kind !== round.kind) return;
     const next = { ...current, round }; saveRef.current = next; setSave(next); persist(next);
   }
+
   useEffect(() => {
-    if (!scope) return;
-    if (initialized.current) return;
-    let live = true;
+    writeQueueRef.current!.ensureActive();
+    return () => {
+      writeQueueRef.current!.dispose();
+      restoreOperation.current?.abort();
+      restoreOperation.current = null;
+      operation.current?.abort();
+      operation.current = null;
+      photoRequest.current?.abort();
+      photoRequest.current = null;
+      if (photoRef.current) {
+        URL.revokeObjectURL(photoRef.current.url);
+        photoRef.current = null;
+      }
+      activeViewKeyRef.current = null;
+      restoredViewKeyRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeViewKeyRef.current === viewKey) return;
+    resetWorkspace(viewKey);
+  }, [viewKey]);
+
+  useEffect(() => {
+    if (!viewKey || !scope) return;
+    if (restoredViewKeyRef.current === viewKey) return;
+    if (activeViewKeyRef.current !== viewKey) resetWorkspace(viewKey);
+    const queue = writeQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
+    const controller = new AbortController();
+    restoreOperation.current?.abort();
+    restoreOperation.current = controller;
+    const signal = AbortSignal.any([scope.signal, queue.signal, controller.signal]);
+    const stillValid = () => !signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey);
+
+    setLoading(true);
     void (async () => {
       try {
-        const restored = await restorePlay(scope);
-        if (!live) { if (restored) URL.revokeObjectURL(restored.photo.url); return; }
-        if (restored) { replacePhoto(restored.photo); saveRef.current = restored.save; setSave(restored.save); setKind(restored.save.round.kind); void navigation.replace({ id: 'round', roundId: restored.save.id }); return; }
-      } catch (e) { if (live && !(typeof e === 'object' && e !== null && 'reasonCode' in e && e.reasonCode === 'not-found')) setSaveNote(t("上次的游乐场没有完整读到，仍可用新照片开一局。")); }
-      try { const next = await samplePhoto(); if (live) replacePhoto(next); else URL.revokeObjectURL(next.url); }
-      catch (e) { if (live) setError(describeProblem(e)); }
-    })().finally(() => { if (live) { initialized.current = true; setLoading(false); } });
-    return () => { live = false; };
-  }, [scope]);
+        const restored = await restorePlay(scope, signal);
+        if (!stillValid()) { if (restored) URL.revokeObjectURL(restored.photo.url); return; }
+        if (restored) {
+          replacePhoto(restored.photo);
+          saveRef.current = restored.save;
+          setSave(restored.save);
+          setKind(restored.save.round.kind);
+          restoredViewKeyRef.current = capturedViewKey;
+          void navigation.replace({ id: 'round', roundId: restored.save.id });
+          return;
+        }
+      } catch (e) {
+        if (signal.aborted || !stillValid()) return;
+        if (!isNimiStorageNotFoundError(e)) setSaveNote(t("上次的游乐场没有完整读到，仍可用新照片开一局。"));
+      }
+      try {
+        const next = await samplePhoto();
+        if (!stillValid()) { URL.revokeObjectURL(next.url); return; }
+        replacePhoto(next);
+        restoredViewKeyRef.current = capturedViewKey;
+      } catch (e) {
+        if (stillValid()) {
+          setError(describeProblem(e));
+          restoredViewKeyRef.current = capturedViewKey;
+        }
+      }
+    })().finally(() => {
+      if (restoreOperation.current === controller) restoreOperation.current = null;
+      if (stillValid()) setLoading(false);
+    });
+    return () => { controller.abort(); };
+  }, [viewKey, scope, navigation]);
+
   useEffect(() => () => { operation.current?.abort(); }, [scope]);
-  useEffect(() => () => { photoRequest.current?.abort(); }, []);
-  useEffect(() => () => { if (photoRef.current) URL.revokeObjectURL(photoRef.current.url); }, []);
+
   // @nimi-authority: rule.odd-bureau.playground.photo
   async function choose(file: File) {
-    if (unavailable || operation.current || photoRequest.current) return;
+    if (!viewKey || unavailable || operation.current || photoRequest.current) return;
+    const queue = writeQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
     const controller = new AbortController(); photoRequest.current = controller;
     setLoading(true); setError('');
     try {
       const next = await photoFromFile(file, file.name.replace(/\.[^.]+$/, ''));
-      if (controller.signal.aborted) { URL.revokeObjectURL(next.url); return; }
+      if (controller.signal.aborted || !queue.isOwned(capturedEpoch, capturedViewKey)) { URL.revokeObjectURL(next.url); return; }
       replacePhoto(next); saveRef.current = null; setSave(null); setSaveNote(''); setFound([]); void navigation.replace({ id: 'home' });
-    } catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
-    finally { if (photoRequest.current === controller) { photoRequest.current = null; if (!controller.signal.aborted) setLoading(false); } }
+    } catch (e) { if (!controller.signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setError(describeProblem(e)); }
+    finally { if (photoRequest.current === controller) { photoRequest.current = null; if (!controller.signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setLoading(false); } }
   }
   async function begin() {
-    if (!scope || !photo || unavailable || photoRequest.current || operation.current) return;
+    if (!scope || !viewKey || !photo || unavailable || photoRequest.current || operation.current) return;
+    const queue = writeQueueRef.current!;
+    const capturedEpoch = queue.currentEpoch;
+    const capturedViewKey = viewKey;
     const controller = new AbortController(); operation.current = controller;
+    const signal = AbortSignal.any([controller.signal, queue.signal, scope.signal]);
     setBusy(true); setFound([]); setError(''); setStatus(t("正在认领照片里的物品…"));
     try {
-      const next = await preparePlay(scope, photo, kind, controller.signal, setStatus, setFound);
-      controller.signal.throwIfAborted(); saveRef.current = next; setSave(next); persist(next, photo); void navigation.push({ id: 'round', roundId: next.id });
-    } catch (e) { if (!controller.signal.aborted) setError(describeProblem(e)); }
-    finally { if (operation.current === controller) { operation.current = null; setBusy(false); setStatus(''); } }
+      const next = await preparePlay(scope, photo, kind, signal, setStatus, setFound);
+      signal.throwIfAborted();
+      if (!queue.isOwned(capturedEpoch, capturedViewKey)) return;
+      saveRef.current = next; setSave(next); persist(next, photo); void navigation.push({ id: 'round', roundId: next.id });
+    } catch (e) { if (!signal.aborted && queue.isOwned(capturedEpoch, capturedViewKey)) setError(describeProblem(e)); }
+    finally { if (operation.current === controller) { operation.current = null; if (queue.isOwned(capturedEpoch, capturedViewKey)) { setBusy(false); setStatus(''); } } }
   }
   return <><div hidden={route !== 'mystery'}>{(route === 'mystery' || visitedMystery) && <OddBureau active={route === 'mystery'} onBusyChange={setMysteryBusy} onExit={() => void navigation.push({ id: 'home' })}/>}</div>
   <div className="odd-bureau playground" data-density="expressive" style={route === 'mystery' ? { display: 'none' } : undefined}>

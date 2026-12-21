@@ -9,12 +9,19 @@ import { fileURLToPath } from 'node:url';
 // tests cover cancellation/ownership, not real AI or Web source acceptance.
 const output = new URL('../.nimi/local/scope-tests/', import.meta.url);
 mkdirSync(output, { recursive: true });
-await build({ entryPoints: ['src/odd-bureau/nimi.ts', 'src/odd-bureau/play-runtime.ts'],
+await build({ entryPoints: [
+  'src/odd-bureau/nimi.ts',
+  'src/odd-bureau/play-runtime.ts',
+  'src/odd-bureau/workspace-write-queue.ts',
+  'src/shell/shell-context.tsx',
+],
   outdir: fileURLToPath(output), bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent' });
-const { locatePhoto, ModelRequired, speak, openCase, rememberInventory, readSavedDocument, saveSession, textTurn } = await import(new URL('nimi.js', output));
-const { persistPlay } = await import(new URL('play-runtime.js', output));
+const { locatePhoto, ModelRequired, speak, openCase, rememberInventory, readSavedDocument, saveSession, textTurn } = await import(new URL('odd-bureau/nimi.js', output));
+const { persistPlay } = await import(new URL('odd-bureau/play-runtime.js', output));
+const { WorkspaceWriteQueue } = await import(new URL('odd-bureau/workspace-write-queue.js', output));
+const { deriveShellSessionState, isSnapshotRevoked } = await import(new URL('shell/shell-context.js', output));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
-const scopeFor = client => { const controller = new AbortController(); return { client, signal: controller.signal, viewKey: 'test', controller }; };
+const scopeFor = (client, viewKey = 'test') => { const controller = new AbortController(); return { client, signal: controller.signal, viewKey, controller }; };
 
 const readySlots = {
   async get({ slotId }) {
@@ -170,4 +177,174 @@ test('only opening a case requires structured output and explains a model refusa
   } } } });
   await assert.rejects(openCase(scope, photo, 'missing', scope.signal, () => {}), /结构化输出|structured output/);
   assert.equal(await textTurn(scope, 'What did you hear?', scope.signal, 40), 'A clock ticked.');
+});
+
+test('desktop singleton client cannot reuse a prior session photoPath across different viewKeys', async () => {
+  const paths = [];
+  const sharedClient = {
+    storage: {
+      assets: { async write(input) { paths.push(input.relativePath); } },
+      async writeJson() {},
+    },
+  };
+  const photo = { blob: new Blob(['shared-sample-photo']) };
+  const sessionA = scopeFor(sharedClient, 'connection-1');
+  const sessionB = scopeFor(sharedClient, 'connection-2');
+  const first = await persistPlay(sessionA, { id: 'round-a', photoPath: '' }, photo);
+  const second = await persistPlay(sessionB, { id: 'round-b', photoPath: '' }, photo);
+  assert.equal(paths.length, 2);
+  assert.notEqual(first.photoPath, second.photoPath);
+});
+
+test('workspace write queue blocks delayed and queued writes from cross-writing into the next account', async () => {
+  const queue = new WorkspaceWriteQueue('web-1-1');
+  const assetWriteA = deferred();
+  const writes = [];
+  const outcomes = [];
+
+  const scopeA = scopeFor({
+    storage: {
+      assets: { write: () => assetWriteA.promise },
+      writeJson: async (_path, doc) => { writes.push(['A', doc.id]); },
+    },
+  }, 'connection-1');
+  const scopeB = scopeFor({
+    storage: {
+      assets: { write: async () => {} },
+      writeJson: async (_path, doc) => { writes.push(['B', doc.id]); },
+    },
+  }, 'connection-2');
+
+  const photoA = { blob: new Blob(['private-a']) };
+  const photoB = { blob: new Blob(['private-b']) };
+
+  const writeA1 = queue.enqueue(scopeA, 'web-1-1', {
+    run: ({ scope, signal }) => persistPlay(scope, { id: 'round-a-1', photoPath: '' }, photoA, signal),
+    onSuccess: () => outcomes.push('A1-ok'),
+    onFailure: () => outcomes.push('A1-fail'),
+  });
+  const writeA2 = queue.enqueue(scopeA, 'web-1-1', {
+    run: ({ scope, signal }) => persistPlay(scope, { id: 'round-a-2', photoPath: '' }, photoA, signal),
+    onSuccess: () => outcomes.push('A2-ok'),
+    onFailure: () => outcomes.push('A2-fail'),
+  });
+
+  // Account A signs out / is revoked BEFORE assetWriteA finishes; Account B signs in immediately.
+  queue.reset(null);
+  queue.reset('web-2-1');
+
+  // Account B's write must proceed immediately without waiting for Account A's hung promise.
+  await queue.enqueue(scopeB, 'web-2-1', {
+    run: ({ scope, signal }) => persistPlay(scope, { id: 'round-b-1', photoPath: '' }, photoB, signal),
+    onSuccess: () => outcomes.push('B1-ok'),
+    onFailure: () => outcomes.push('B1-fail'),
+  });
+
+  // Now Account A's delayed asset write finally resolves (even without scopeA.controller.abort()!).
+  assetWriteA.resolve();
+  await Promise.all([writeA1, writeA2]);
+
+  assert.deepEqual(writes, [['B', 'round-b-1']]);
+  assert.deepEqual(outcomes, ['B1-ok']);
+});
+
+test('workspace write queue reports transient disconnect failure without clobbering a later reconnect write', async () => {
+  const queue = new WorkspaceWriteQueue('web-1-1');
+  const writeGate = deferred();
+  const notices = [];
+
+  const scope1 = scopeFor({
+    storage: {
+      assets: { write: () => writeGate.promise },
+      writeJson: async () => {},
+    },
+  }, 'connection-1');
+  const scope2 = scopeFor({
+    storage: {
+      assets: { write: async () => {} },
+      writeJson: async () => {},
+    },
+  }, 'connection-2');
+  const photo = { blob: new Blob(['photo']) };
+
+  const first = queue.enqueue(scope1, 'web-1-1', {
+    run: ({ scope, signal }) => persistPlay(scope, { id: 'round-1', photoPath: '' }, photo, signal),
+    onSuccess: () => notices.push('saved-1'),
+    onFailure: () => notices.push('unsaved-1'),
+  });
+  // Transient disconnect: scope1 aborts, workspace viewKey 'web-1-1' stays owned (no reset).
+  scope1.controller.abort();
+  writeGate.resolve();
+  await first;
+  assert.deepEqual(notices, ['unsaved-1']);
+
+  // Reconnect with scope2 on the same viewKey clears the notice cleanly.
+  await queue.enqueue(scope2, 'web-1-1', {
+    run: ({ scope, signal }) => persistPlay(scope, { id: 'round-1', photoPath: '' }, photo, signal),
+    onSuccess: () => notices.push('saved-2'),
+    onFailure: () => notices.push('unsaved-2'),
+  });
+  assert.deepEqual(notices, ['unsaved-1', 'saved-2']);
+});
+
+test('shell session derivation distinguishes view ownership from live scope across transient disconnect, revocation, and missing profile', () => {
+  const idSignal = new AbortController().signal;
+  const s1 = scopeFor({}, 'connection-1');
+  const s2 = scopeFor({}, 'connection-2');
+
+  const connectedWeb = {
+    identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1', signal: idSignal },
+    runtime: { status: 'connected', scope: s1 },
+    busy: 'none',
+    issue: null,
+    pendingRevocation: false,
+    webView: { viewKey: 'web-1-1', scope: s1 },
+  };
+  assert.deepEqual(deriveShellSessionState(connectedWeb), { scope: s1, viewKey: 'web-1-1', retained: false });
+
+  // Transient disconnect (`retained: true`): same viewKey, null scope, retained true.
+  const transientWeb = {
+    ...connectedWeb,
+    runtime: { status: 'recovering' },
+    webView: { viewKey: 'web-1-1', scope: null },
+  };
+  assert.deepEqual(deriveShellSessionState(transientWeb), { scope: null, viewKey: 'web-1-1', retained: true });
+
+  // Reconnect on same webView: same viewKey, new live scope.
+  const reconnectedWeb = {
+    ...connectedWeb,
+    runtime: { status: 'connected', scope: s2 },
+    webView: { viewKey: 'web-1-1', scope: s2 },
+  };
+  assert.deepEqual(deriveShellSessionState(reconnectedWeb), { scope: s2, viewKey: 'web-1-1', retained: false });
+
+  // Revocation while identity still shows signed-in: immediately clears viewKey & scope.
+  const pausedWeb = {
+    ...connectedWeb,
+    runtime: { status: 'unavailable' },
+    webView: null,
+    issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+  };
+  assert.equal(isSnapshotRevoked(pausedWeb), true);
+  assert.deepEqual(deriveShellSessionState(pausedWeb), { scope: null, viewKey: null, retained: false });
+
+  // Sign-out: clears viewKey & scope.
+  const signedOut = {
+    ...connectedWeb,
+    identity: { status: 'signed-out' },
+    runtime: { status: 'disconnected', reason: 'signed-out' },
+    webView: null,
+  };
+  assert.deepEqual(deriveShellSessionState(signedOut), { scope: null, viewKey: null, retained: false });
+
+  // Desktop with transiently missing display profile (`user: null`) keeps its authorized viewKey.
+  const desktopMissingProfile = {
+    identity: { status: 'signed-in', user: null, viewKey: 'identity-1', signal: idSignal },
+    runtime: { status: 'connected', scope: s1 },
+    busy: 'none',
+    issue: null,
+    pendingRevocation: false,
+    webView: null,
+  };
+  assert.deepEqual(deriveShellSessionState(desktopMissingProfile), { scope: s1, viewKey: 'connection-1', retained: false });
 });

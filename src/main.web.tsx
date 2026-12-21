@@ -15,12 +15,11 @@ function observeScheme(notify: () => void) {
 }
 
 function WebWorkspace() {
-  const { snapshot } = useNimiShell();
-  const viewKey = snapshot.webView?.viewKey
-    ?? (snapshot.identity.status === 'signed-in' ? snapshot.identity.viewKey : 'guest');
+  const { viewKey } = useNimiShell();
+  const workspaceKey = viewKey ?? 'guest';
   return (
     <div className="odd-web-shell">
-      <AppNavigationProvider key={viewKey}>
+      <AppNavigationProvider key={workspaceKey}>
         <AuthenticatedShell />
       </AppNavigationProvider>
     </div>
