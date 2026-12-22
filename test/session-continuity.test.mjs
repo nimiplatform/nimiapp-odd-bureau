@@ -488,6 +488,8 @@ test('transient disconnect (retained: true) preserves route, partner selection, 
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: conn1.scope },
       webView: { viewKey: 'web-1-1', scope: conn1.scope },
     };
 
@@ -529,12 +531,14 @@ test('transient disconnect (retained: true) preserves route, partner selection, 
     });
     assert.equal(textarea.value, 'Let Lamp rest first and give Book credit.');
 
-    // Simulate transient disconnect (`retained: true`): abort old connection, retain webView.viewKey = 'web-1-1'
+    // Simulate transient disconnect (`retained: true`): abort old connection, retain view.viewKey = 'web-1-1'
     conn1.controller.abort();
     shellEl.scope = null;
     shellEl.snapshot = {
       ...shellEl.snapshot,
       runtime: { status: 'recovering' },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: null },
       webView: { viewKey: 'web-1-1', scope: null },
     };
     await act(async () => {
@@ -553,7 +557,11 @@ test('transient disconnect (retained: true) preserves route, partner selection, 
     const submitWhileOffline = container.querySelector('.proposal-composer')?.querySelector('button');
     assert.equal(submitWhileOffline?.disabled, true, 'AI submit button must be disabled while disconnected');
 
-    // Simulate reconnect on the SAME webView ('web-1-1') with a new connection scope
+    await act(async () => {
+      setTextareaValue(container.querySelector('#strike-proposal'), 'Draft updated while offline.');
+    });
+
+    // Simulate reconnect on the SAME view ('web-1-1') with a new connection scope
     const conn2 = createMockScope({
       viewKey: 'connection-2',
       savedPlay: saveA,
@@ -563,6 +571,8 @@ test('transient disconnect (retained: true) preserves route, partner selection, 
     shellEl.snapshot = {
       ...shellEl.snapshot,
       runtime: { status: 'connected', scope: conn2.scope },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: conn2.scope },
       webView: { viewKey: 'web-1-1', scope: conn2.scope },
     };
     await act(async () => {
@@ -575,7 +585,7 @@ test('transient disconnect (retained: true) preserves route, partner selection, 
     assert.equal(readCount, 1, 'Reconnect to same viewKey must NOT re-restore storage and overwrite local edits');
     assert.deepEqual(navRef.navigation.getSnapshot().current.destination, { id: 'round', roundId: 'strike-round-a' });
     assert.equal(container.querySelector('button[aria-label="Select Book"]')?.classList.contains('selected'), true);
-    assert.equal(container.querySelector('#strike-proposal')?.value, 'Let Lamp rest first and give Book credit.');
+    assert.equal(container.querySelector('#strike-proposal')?.value, 'Draft updated while offline.');
     const submitAfterReconnect = container.querySelector('.proposal-composer')?.querySelector('button');
     assert.equal(submitAfterReconnect?.disabled, false, 'AI submit button must re-enable after reconnect');
 
@@ -632,6 +642,8 @@ test('sign-out / revocation clears private photos, revokes object URLs, blocks d
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: { viewKey: connA.scope.viewKey, scope: connA.scope },
       webView: null,
     };
 
@@ -691,20 +703,20 @@ test('sign-out / revocation clears private photos, revokes object URLs, blocks d
       await flush();
     });
 
-    // Now revoke / pause Account A while its write is still in-flight!
+    // Only the latched revocation is available after the original issue has cleared.
     connA.controller.abort();
     shellEl.scope = null;
     shellEl.snapshot = {
       identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1', signal: identitySignalA },
       runtime: { status: 'unavailable' },
       busy: 'none',
-      issue: { area: 'runtime', message: 'Source paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
+      issue: null,
       pendingRevocation: false,
+      revoked: true,
+      view: null,
       webView: null,
     };
     await act(async () => {
-      shellEl.dispatchEvent(new CustomEvent('nimi:revoked', { detail: { reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' } }));
-      shellEl.dispatchEvent(new CustomEvent('nimi:scope-change', { detail: { scope: null, viewKey: null, retained: false, reason: 'revoked' } }));
       shellEl.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: shellEl.snapshot } }));
       await flush();
     });
@@ -731,6 +743,8 @@ test('sign-out / revocation clears private photos, revokes object URLs, blocks d
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: { viewKey: connB.scope.viewKey, scope: connB.scope },
       webView: null,
     };
     await act(async () => {
@@ -745,7 +759,7 @@ test('sign-out / revocation clears private photos, revokes object URLs, blocks d
       await flush();
     });
 
-    // CRITICAL ASSERTIONS for Account B isolation:
+    assert.deepEqual(writesA, ['account-a-round'], 'The in-flight save settled only in Alice’s storage');
     assert.deepEqual(navRef.navigation.getSnapshot().current.destination, { id: 'round', roundId: 'account-b-round' });
     assert.ok(container.textContent.includes('Bob Fresh Desk'), 'Account B must restore its own round');
     assert.ok(!container.textContent.includes('Alice Private Desk'), 'Account A data must never reappear in Account B');
@@ -792,6 +806,8 @@ test('explicit sign-out (retained: false) clears Photo Mystery private state and
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: conn1.scope },
       webView: { viewKey: 'web-1-1', scope: conn1.scope },
     };
 
@@ -826,6 +842,8 @@ test('explicit sign-out (retained: false) clears Photo Mystery private state and
     shellEl.snapshot = {
       ...shellEl.snapshot,
       runtime: { status: 'recovering' },
+      revoked: false,
+      view: { viewKey: 'web-1-1', scope: null },
       webView: { viewKey: 'web-1-1', scope: null },
     };
     await act(async () => {
@@ -844,6 +862,8 @@ test('explicit sign-out (retained: false) clears Photo Mystery private state and
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: null,
       webView: null,
     };
     await act(async () => {
@@ -857,7 +877,7 @@ test('explicit sign-out (retained: false) clears Photo Mystery private state and
     assert.ok(dom.revokedUrls.includes(firstPhotoUrl), 'Sign-out must revoke first session photo URL');
     assert.ok(!container.textContent.includes('First Session Round'));
 
-    // Re-authorize with a NEW webView key ('web-2-1') -> restores ONLY the newly authorized workspace!
+    // Re-authorize with a NEW view key ('web-2-1') -> restores ONLY the newly authorized workspace!
     const conn2 = createMockScope({ viewKey: 'connection-2', savedPlay: saveSecond });
     const identitySignal2 = new AbortController().signal;
     shellEl.scope = conn2.scope;
@@ -867,6 +887,8 @@ test('explicit sign-out (retained: false) clears Photo Mystery private state and
       busy: 'none',
       issue: null,
       pendingRevocation: false,
+      revoked: false,
+      view: { viewKey: 'web-2-1', scope: conn2.scope },
       webView: { viewKey: 'web-2-1', scope: conn2.scope },
     };
     await act(async () => {
@@ -879,6 +901,80 @@ test('explicit sign-out (retained: false) clears Photo Mystery private state and
     assert.ok(container.textContent.includes('Reauthorized Session Round'));
     assert.ok(!container.textContent.includes('First Session Round'));
 
+    await act(async () => { root.unmount(); });
+  } finally {
+    restoreEnv();
+  }
+});
+
+test('late Shell readiness waits for an admitted view and a direct account change replaces the whole negotiation', async () => {
+  const dom = createTestDom();
+  const restoreEnv = dom.install();
+  try {
+    const { React, act, createRoot, NimiShellProvider, AppNavigationProvider, AuthenticatedShell, useAppNavigation } = await import(bundlePath);
+    let owner;
+    function Probe() { owner = useAppNavigation(); return null; }
+
+    const container = dom.document.createElement('div');
+    dom.document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(React.createElement(NimiShellProvider, null,
+        React.createElement(AppNavigationProvider, null, React.createElement(Probe), React.createElement(AuthenticatedShell)),
+      ));
+    });
+    assert.equal(owner.ready, false);
+
+    const shell = dom.document.createElement('nimi-shell');
+    dom.document.body.appendChild(shell);
+    const identityA = new AbortController();
+    shell.snapshot = {
+      identity: { status: 'signed-in', user: null, viewKey: 'identity-1', signal: identityA.signal },
+      runtime: { status: 'connecting' },
+      busy: 'none', issue: null, pendingRevocation: false, revoked: false, view: null, webView: null,
+    };
+    shell.ready = true;
+    await act(async () => {
+      shell.dispatchEvent(new CustomEvent('nimi:ready', { bubbles: true, detail: { shell, snapshot: shell.snapshot } }));
+    });
+    assert.equal(owner.ready, false, 'Identity alone cannot open a private round');
+    assert.equal(container.querySelector('img'), null);
+
+    const reads = [];
+    const connect = async (name, identity, connection) => {
+      const { scope, controller } = createMockScope({
+        viewKey: connection,
+        savedPlay: makeStrikeSave({
+          id: 'same-round-id', title: name + ' Desk', photoName: name, photoPath: 'play-scenes/desk.jpg',
+        }),
+        onReadJson: () => reads.push(name),
+      });
+      shell.scope = scope;
+      shell.snapshot = {
+        ...shell.snapshot, identity, runtime: { status: 'connected', scope },
+        view: { viewKey: scope.viewKey, scope },
+      };
+      await act(async () => {
+        shell.dispatchEvent(new CustomEvent('nimi:state-change', { detail: { snapshot: shell.snapshot } }));
+        await flush();
+      });
+      return controller;
+    };
+
+    const connectionA = await connect('Alice', shell.snapshot.identity, 'connection-1');
+    assert.ok(container.textContent.includes('Alice Desk'));
+    const photoA = dom.createdUrls[0];
+    await act(async () => { setTextareaValue(container.querySelector('#strike-proposal'), 'Private A'); });
+    assert.equal(container.querySelector('#strike-proposal').value, 'Private A');
+
+    connectionA.abort();
+    identityA.abort();
+    await connect('Bob', { status: 'signed-in', user: null, viewKey: 'identity-2', signal: new AbortController().signal }, 'connection-2');
+    assert.deepEqual(reads, ['Alice', 'Bob']);
+    assert.ok(dom.revokedUrls.includes(photoA));
+    assert.ok(!container.textContent.includes('Alice Desk'));
+    assert.ok(container.textContent.includes('Bob Desk'));
+    assert.equal(container.querySelector('#strike-proposal').value, '');
     await act(async () => { root.unmount(); });
   } finally {
     restoreEnv();

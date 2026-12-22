@@ -13,13 +13,11 @@ await build({ entryPoints: [
   'src/odd-bureau/nimi.ts',
   'src/odd-bureau/play-runtime.ts',
   'src/odd-bureau/workspace-write-queue.ts',
-  'src/shell/shell-context.tsx',
 ],
-  outdir: fileURLToPath(output), bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent' });
+  outbase: 'src', outdir: fileURLToPath(output), bundle: true, platform: 'node', format: 'esm', packages: 'external', logLevel: 'silent' });
 const { locatePhoto, ModelRequired, speak, openCase, rememberInventory, readSavedDocument, saveSession, textTurn } = await import(new URL('odd-bureau/nimi.js', output));
 const { persistPlay } = await import(new URL('odd-bureau/play-runtime.js', output));
 const { WorkspaceWriteQueue } = await import(new URL('odd-bureau/workspace-write-queue.js', output));
-const { deriveShellSessionState, isSnapshotRevoked } = await import(new URL('shell/shell-context.js', output));
 const deferred = () => { let resolve; const promise = new Promise(r => { resolve = r; }); return { promise, resolve }; };
 const scopeFor = (client, viewKey = 'test') => { const controller = new AbortController(); return { client, signal: controller.signal, viewKey, controller }; };
 
@@ -285,66 +283,4 @@ test('workspace write queue reports transient disconnect failure without clobber
     onFailure: () => notices.push('unsaved-2'),
   });
   assert.deepEqual(notices, ['unsaved-1', 'saved-2']);
-});
-
-test('shell session derivation distinguishes view ownership from live scope across transient disconnect, revocation, and missing profile', () => {
-  const idSignal = new AbortController().signal;
-  const s1 = scopeFor({}, 'connection-1');
-  const s2 = scopeFor({}, 'connection-2');
-
-  const connectedWeb = {
-    identity: { status: 'signed-in', user: { displayName: 'Alice' }, viewKey: 'identity-1', signal: idSignal },
-    runtime: { status: 'connected', scope: s1 },
-    busy: 'none',
-    issue: null,
-    pendingRevocation: false,
-    webView: { viewKey: 'web-1-1', scope: s1 },
-  };
-  assert.deepEqual(deriveShellSessionState(connectedWeb), { scope: s1, viewKey: 'web-1-1', retained: false });
-
-  // Transient disconnect (`retained: true`): same viewKey, null scope, retained true.
-  const transientWeb = {
-    ...connectedWeb,
-    runtime: { status: 'recovering' },
-    webView: { viewKey: 'web-1-1', scope: null },
-  };
-  assert.deepEqual(deriveShellSessionState(transientWeb), { scope: null, viewKey: 'web-1-1', retained: true });
-
-  // Reconnect on same webView: same viewKey, new live scope.
-  const reconnectedWeb = {
-    ...connectedWeb,
-    runtime: { status: 'connected', scope: s2 },
-    webView: { viewKey: 'web-1-1', scope: s2 },
-  };
-  assert.deepEqual(deriveShellSessionState(reconnectedWeb), { scope: s2, viewKey: 'web-1-1', retained: false });
-
-  // Revocation while identity still shows signed-in: immediately clears viewKey & scope.
-  const pausedWeb = {
-    ...connectedWeb,
-    runtime: { status: 'unavailable' },
-    webView: null,
-    issue: { area: 'runtime', message: 'Paused', reasonCode: 'RUNTIME_CLIENT_SOURCE_PAUSED' },
-  };
-  assert.equal(isSnapshotRevoked(pausedWeb), true);
-  assert.deepEqual(deriveShellSessionState(pausedWeb), { scope: null, viewKey: null, retained: false });
-
-  // Sign-out: clears viewKey & scope.
-  const signedOut = {
-    ...connectedWeb,
-    identity: { status: 'signed-out' },
-    runtime: { status: 'disconnected', reason: 'signed-out' },
-    webView: null,
-  };
-  assert.deepEqual(deriveShellSessionState(signedOut), { scope: null, viewKey: null, retained: false });
-
-  // Desktop with transiently missing display profile (`user: null`) keeps its authorized viewKey.
-  const desktopMissingProfile = {
-    identity: { status: 'signed-in', user: null, viewKey: 'identity-1', signal: idSignal },
-    runtime: { status: 'connected', scope: s1 },
-    busy: 'none',
-    issue: null,
-    pendingRevocation: false,
-    webView: null,
-  };
-  assert.deepEqual(deriveShellSessionState(desktopMissingProfile), { scope: s1, viewKey: 'connection-1', retained: false });
 });
